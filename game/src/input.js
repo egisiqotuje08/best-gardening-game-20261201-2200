@@ -1,0 +1,200 @@
+// input.js — mouse and keyboard become garden actions. A click answers in the
+// same frame: the bed pops, droplets or sparkles fly, a label floats up, and
+// the sound lands with the picture. Hit-tests use the rectangles render.js
+// exports, so a button is clickable exactly where it is drawn.
+
+import { BED_COLS, CROPS, bedRect } from './config.js';
+import { clearBed, endDay, harvestBed, plantBed, refillCan, waterBed } from './garden.js';
+import { buySeed, deliverOrder, sellBasket } from './economy.js';
+import { addFloat, spawnDroplets, spawnPetalBurst, spawnSoilPuff, spawnSparkles } from './fx.js';
+import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, startButtonRect, toolbarButtons } from './render.js';
+import { ensureAudio, sfxClick, sfxCoin, sfxDay, sfxError, sfxHarvest, sfxOrder, sfxPlant, sfxRefill, sfxWater } from './audio.js';
+
+function inside(r, x, y) {
+  return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
+
+export function bedIndexAt(x, y) {
+  for (let i = 0; i < BED_COLS * 3; i++) {
+    if (inside(bedRect(i), x, y)) return i;
+  }
+  return -1;
+}
+
+function bedCenter(index) {
+  const r = bedRect(index);
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+}
+
+export function applyToolToBed(state, fx, index) {
+  const c = bedCenter(index);
+  if (state.tool === 'seed') {
+    const res = plantBed(state, index, state.seedTool);
+    if (res.ok) {
+      spawnSoilPuff(fx, c.x, c.y + 18);
+      addFloat(fx, c.x, c.y - 34, `Planted ${CROPS[state.seedTool].name}`, '#d9f2c2');
+      sfxPlant();
+    } else if (res.why === 'no-seeds') {
+      addFloat(fx, c.x, c.y - 34, 'No seeds — buy in the pouch', '#ffd9a8');
+      sfxError();
+    } else {
+      addFloat(fx, c.x, c.y - 34, 'Bed occupied', '#ffd9a8');
+      sfxError();
+    }
+    return res;
+  }
+  if (state.tool === 'water') {
+    const res = waterBed(state, index);
+    if (res.ok) {
+      spawnDroplets(fx, c.x - 30, c.y - 46, 16);
+      addFloat(fx, c.x, c.y - 40, 'Watered +2', '#bde8ff');
+      sfxWater();
+    } else if (res.why === 'can-empty') {
+      addFloat(fx, c.x, c.y - 40, 'Can empty — refill (F)', '#ffd9a8');
+      sfxError();
+    } else {
+      addFloat(fx, c.x, c.y - 40, 'Soil soaked', '#bde8ff');
+      sfxClick();
+    }
+    return res;
+  }
+  if (state.tool === 'harvest') {
+    const res = harvestBed(state, index);
+    if (res.ok) {
+      spawnSparkles(fx, c.x, c.y - 10, 14);
+      spawnPetalBurst(fx, c.x, c.y - 4, 9);
+      addFloat(fx, c.x, c.y - 40, `+1 ${CROPS[res.type].name}`, '#ffec9e');
+      sfxHarvest();
+    } else {
+      addFloat(fx, c.x, c.y - 40, 'Not ripe yet', '#ffd9a8');
+      sfxError();
+    }
+    return res;
+  }
+  if (state.tool === 'clear') {
+    const res = clearBed(state, index);
+    if (res.ok) {
+      spawnSoilPuff(fx, c.x, c.y + 14);
+      addFloat(fx, c.x, c.y - 34, 'Cleared', '#e8ddc8');
+      sfxClick();
+    }
+    return res;
+  }
+  return { ok: false };
+}
+
+export function doSell(state, fx) {
+  const res = sellBasket(state);
+  if (res.ok) {
+    addFloat(fx, 1092, 396, `Sold +${res.value}`, '#ffec9e');
+    sfxCoin();
+  } else {
+    sfxError();
+  }
+  return res;
+}
+
+export function doDeliver(state, fx) {
+  const res = deliverOrder(state);
+  if (res.ok) {
+    addFloat(fx, 1092, 521, `ORDER +${res.value}`, '#ffec9e');
+    spawnSparkles(fx, 1092, 486, 16);
+    sfxOrder();
+  } else {
+    sfxError();
+  }
+  return res;
+}
+
+export function doEndDay(state) {
+  endDay(state);
+  sfxDay();
+}
+
+export function handleClick(state, fx, x, y, hooks) {
+  ensureAudio();
+  if (state.screen === 'title') {
+    if (inside(startButtonRect(), x, y)) {
+      state.screen = 'play';
+      sfxClick();
+    }
+    return;
+  }
+  if (state.screen === 'year') {
+    if (inside(playAgainRect(), x, y)) hooks.restart();
+    return;
+  }
+  // pouch: buy buttons first, then the row selects the seed tool
+  for (let i = 0; i < CROPS.length; i++) {
+    if (inside(pouchBuyRect(i), x, y)) {
+      const res = buySeed(state, i);
+      if (res.ok) {
+        addFloat(fx, pouchBuyRect(i).x + 33, pouchBuyRect(i).y - 8, `+1 ${CROPS[i].name} seed`, '#d9f2c2');
+        sfxCoin();
+      } else sfxError();
+      return;
+    }
+    if (inside(pouchRowRect(i), x, y)) {
+      state.tool = 'seed';
+      state.seedTool = i;
+      sfxClick();
+      return;
+    }
+  }
+  if (inside(sellRect(), x, y)) {
+    doSell(state, fx);
+    return;
+  }
+  if (inside(deliverRect(), x, y)) {
+    doDeliver(state, fx);
+    return;
+  }
+  for (const b of toolbarButtons()) {
+    if (!inside(b, x, y)) continue;
+    if (b.id === 'refill') {
+      refillCan(state);
+      addFloat(fx, b.x + b.w / 2, b.y - 10, 'Can refilled', '#bde8ff');
+      sfxRefill();
+    } else if (b.id === 'endday') {
+      doEndDay(state);
+    } else if (b.id.startsWith('seed')) {
+      state.tool = 'seed';
+      state.seedTool = Number(b.id.slice(4));
+      sfxClick();
+    } else {
+      state.tool = b.id;
+      sfxClick();
+    }
+    return;
+  }
+  const bed = bedIndexAt(x, y);
+  if (bed >= 0) applyToolToBed(state, fx, bed);
+}
+
+export function handleKey(state, fx, key, hooks) {
+  if (state.screen === 'title') {
+    if (key === 'Enter' || key === ' ') {
+      state.screen = 'play';
+      sfxClick();
+    }
+    return;
+  }
+  if (state.screen === 'year') {
+    if (key === 'r' || key === 'R' || key === 'Enter') hooks.restart();
+    return;
+  }
+  const k = key.toLowerCase();
+  if (k >= '1' && k <= '4') {
+    state.tool = 'seed';
+    state.seedTool = Number(k) - 1;
+  } else if (k === '5') state.tool = 'water';
+  else if (k === '6') state.tool = 'harvest';
+  else if (k === '7') state.tool = 'clear';
+  else if (k === 'e') doEndDay(state);
+  else if (k === 's') doSell(state, fx);
+  else if (k === 'd') doDeliver(state, fx);
+  else if (k === 'f') {
+    refillCan(state);
+    sfxWater();
+  } else if (k === 'r') hooks.restart();
+}
