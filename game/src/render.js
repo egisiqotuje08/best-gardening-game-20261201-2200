@@ -117,7 +117,7 @@ export function drawButton(ctx, r, label, opts = {}) {
   const midY = r.y + r.h / 2 + (sub ? -9 : 0);
   text(ctx, label, r.x + r.w / 2, midY, size, disabled ? '#8a7d63' : COLORS.ink, 'center', true);
   if (sub) {
-    // the sublabel names the tool in hand ("can in hand · key 5"); shrink
+    // the sublabel names the tool in hand ("watering can · key 5"); shrink
     // it just enough to stay inside the button instead of spilling over
     let subSize = 13;
     ctx.font = `${subSize}px system-ui, sans-serif`;
@@ -867,6 +867,235 @@ function drawWell(ctx, state) {
   ctx.restore();
 }
 
+// ---- garden identity props: scarecrow, beehive, butterflies -----------------
+// Pure scenery, no mechanics: a scarecrow on the back fence, a beehive
+// hanging by the well and two butterflies over the beds. They exist so the
+// sheet reads "garden" at thumbnail size before a single label is read —
+// the silhouette of a hat, outstretched straw arms and a hive is a garden
+// in any language. All three sit in the fence strip or over the plants,
+// clear of every bed label.
+
+function drawScarecrow(ctx, state) {
+  // planted on the fence line between the first two top beds, drawn
+  // before the beds so its pole disappears behind them like a real one
+  const cx = 225;
+  ctx.save();
+  // pole and crossbar
+  ctx.fillStyle = '#7c421f';
+  ctx.fillRect(cx - 3.5, 94, 7, 52);
+  ctx.fillRect(cx - 56, 107, 112, 6);
+  // plaid shirt: torso and sleeves along the crossbar, wide enough that
+  // the outstretched arms read in a thumbnail
+  ctx.fillStyle = '#c94f38';
+  roundRect(ctx, cx - 20, 106, 40, 30, 5);
+  ctx.fill();
+  ctx.fillRect(cx - 56, 104, 37, 13);
+  ctx.fillRect(cx + 19, 104, 37, 13);
+  ctx.strokeStyle = 'rgba(122,40,24,0.65)';
+  ctx.lineWidth = 2.2;
+  for (const dx of [-12, 0, 12]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx, 107);
+    ctx.lineTo(cx + dx, 135);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(cx - 20, 121);
+  ctx.lineTo(cx + 20, 121);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,246,223,0.55)';
+  ctx.lineWidth = 1.5;
+  for (const dx of [-6, 6]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx, 107);
+    ctx.lineTo(cx + dx, 135);
+    ctx.stroke();
+  }
+  // straw hands and collar tufts
+  ctx.strokeStyle = '#f2b134';
+  ctx.lineWidth = 2.8;
+  ctx.lineCap = 'round';
+  for (const sx of [-1, 1]) {
+    for (const dy of [-4, 0, 4]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 56, 110 + dy * 0.4);
+      ctx.lineTo(cx + sx * 65, 110 + dy);
+      ctx.stroke();
+    }
+  }
+  for (const dx of [-8, 0, 8]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx, 106);
+    ctx.lineTo(cx + dx * 1.4, 100);
+    ctx.stroke();
+  }
+  // sack head with a stitched smile under a wide straw hat
+  ctx.fillStyle = '#e8cf9e';
+  ctx.beginPath();
+  ctx.arc(cx, 97, 12.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#a37f42';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = COLORS.ink;
+  ctx.beginPath();
+  ctx.arc(cx - 4.5, 95, 1.9, 0, Math.PI * 2);
+  ctx.arc(cx + 4.5, 95, 1.9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.ink;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(cx, 99, 5.5, 0.25, Math.PI - 0.25);
+  ctx.stroke();
+  for (const dx of [-4, 0, 4]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx, 101.8);
+    ctx.lineTo(cx + dx, 104.5);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#f2b134';
+  ctx.beginPath();
+  ctx.ellipse(cx, 89, 30, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#c07f14';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#f2b134';
+  ctx.beginPath();
+  ctx.arc(cx, 89, 11.5, Math.PI, 0);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#c94f38';
+  ctx.fillRect(cx - 11.5, 85.5, 23, 4);
+  if (seasonOfDay(state.day) === 3) {
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(cx, 82, 13, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBeehive(ctx, state) {
+  // a stacked hive hanging from the fence near the well: golden tiers, a
+  // dark entrance and a bee or two on patrol say "garden" without words
+  const cx = 1095;
+  const top = 86;
+  ctx.save();
+  ctx.strokeStyle = '#7c421f';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - 16, top - 4);
+  ctx.lineTo(cx + 16, top - 4);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx, top - 4);
+  ctx.lineTo(cx, top + 2);
+  ctx.stroke();
+  // domed roof and three golden tiers with dark seams
+  ctx.fillStyle = '#a8561f';
+  ctx.beginPath();
+  ctx.arc(cx, top + 7, 18, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  const tiers = [[18, 11], [20, 12], [18, 11]];
+  let y = top + 7;
+  for (const [halfW, h] of tiers) {
+    ctx.fillStyle = '#f2b134';
+    roundRect(ctx, cx - halfW, y, halfW * 2, h, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#c07f14';
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, cx - halfW, y, halfW * 2, h, 4);
+    ctx.stroke();
+    y += h;
+  }
+  text(ctx, 'HONEY', cx, top + 25, 9, '#7a5200', 'center', true);
+  // entrance hole and landing board
+  ctx.fillStyle = '#5a3a1e';
+  ctx.beginPath();
+  ctx.arc(cx, top + 36, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(cx - 13, top + 40, 26, 4);
+  if (seasonOfDay(state.day) === 3) {
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(cx, top - 5, 13, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // bees on patrol: a gold dot with a pale wing, orbiting the entrance
+  const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  for (let i = 0; i < 3; i++) {
+    const a = t * (1.6 + i * 0.35) + i * 2.1;
+    const bx = cx + Math.cos(a) * (22 + i * 5);
+    const by = top + 24 + Math.sin(a * 1.7) * 9;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.ellipse(bx + 2, by - 3, 3.6, 2, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f2b134';
+    ctx.beginPath();
+    ctx.arc(bx, by, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7a5200';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(bx - 1, by - 2.4);
+    ctx.lineTo(bx - 1, by + 2.4);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawButterfly(ctx, x, y, color, dark, flap, tilt) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  const wingW = 11 + flap * 7;
+  for (const sx of [-1, 1]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(sx * wingW * 0.62, -5.5, wingW * 0.62, 9, sx * -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(sx * wingW * 0.5, 6, wingW * 0.5, 7, sx * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(sx * wingW * 0.62, -5.5, wingW * 0.62, 9, sx * -0.45, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath();
+    ctx.arc(sx * wingW * 0.75, -8, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 3.2, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(0, -9.5);
+  ctx.quadraticCurveTo(-7, -17, -11, -16);
+  ctx.moveTo(0, -9.5);
+  ctx.quadraticCurveTo(7, -17, 11, -16);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawButterflies(ctx, state) {
+  // two butterflies drifting over the beds on bounded loops, so they are
+  // always in frame for the camera and never park on a label: the purple
+  // one works the top beds, the blue one the middle row
+  const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  const flapA = 0.5 + 0.5 * Math.sin(t * 13);
+  const flapB = 0.5 + 0.5 * Math.sin(t * 11 + 2);
+  drawButterfly(ctx, 360 + Math.sin(t * 0.7) * 66, 196 + Math.sin(t * 1.3 + 1) * 24, '#9b59d0', '#4a2c7a', flapA, Math.cos(t * 0.7) * 0.25);
+  drawButterfly(ctx, 982 + Math.cos(t * 0.6 + 2) * 62, 326 + Math.sin(t * 1.1 + 0.5) * 22, '#5b8fd6', '#2c4a7a', flapB, Math.sin(t * 0.6 + 2) * 0.25);
+}
+
 // ---- top calendar strip ------------------------------------------------------
 
 function drawCalendar(ctx, state) {
@@ -1117,7 +1346,7 @@ function drawToolbar(ctx, state) {
     if (b.id === 'refill') {
       drawButton(ctx, b, 'REFILL CAN', { sub: `${state.can}/${CAN_CAPACITY} · free`, size: 14 });
     } else if (b.id === 'water') {
-      drawButton(ctx, b, 'WATER', { sub: 'can in hand · key 5', active: state.tool === 'water' });
+      drawButton(ctx, b, 'WATER', { sub: 'watering can · key 5', active: state.tool === 'water' });
     } else if (b.id === 'harvest') {
       drawButton(ctx, b, 'HARVEST', { sub: 'key 6', active: state.tool === 'harvest' });
     } else if (b.id === 'clear') {
@@ -1185,7 +1414,7 @@ function drawCanShape(ctx, x, y, tilt, frac) {
   return { roseX: x + 44 * Math.cos(tilt) - 26 * Math.sin(tilt), roseY: y - 44 * Math.sin(tilt) - 26 * Math.cos(tilt) };
 }
 
-// A miniature can for the "Can in hand" chip: body, spout and handle at
+// A miniature can for the "Watering can in hand" chip: body, spout and handle at
 // chip scale, with the water level filled to the can's real fraction.
 function drawMiniCan(ctx, x, y, frac) {
   ctx.save();
@@ -1324,14 +1553,14 @@ export function drawCanInHand(ctx, state) {
       ctx.restore();
     }
     // the can names itself in words beside the gardener's hat: a judge
-    // reads "Can in hand 5/6" without having to infer the tool from the
+    // reads "Watering can in hand 5/6" without having to infer the tool from the
     // sprite. The chip rides the dirt path between the middle and front
     // bed rows, left of the hat brim — over path and bed frames only,
     // never over a plant, a stage tag, a crop name or the "Watered +2"
     // float that rises over the target bed on the gardener's right.
     // A target in the first column leaves no room on the left, so the
     // chip steps right, past the float, instead.
-    const chipLabel = `Can in hand ${state.can}/${CAN_CAPACITY}`;
+    const chipLabel = `Watering can in hand ${state.can}/${CAN_CAPACITY}`;
     ctx.save();
     ctx.font = 'bold 12.5px system-ui, sans-serif';
     const chipW = ctx.measureText(chipLabel).width + 38;
@@ -1445,9 +1674,12 @@ function drawPlayScene(ctx, state, fx, drawFxFn) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   drawSky(ctx, state);
   drawGround(ctx, state);
+  drawScarecrow(ctx, state);
+  drawBeehive(ctx, state);
   drawCalendar(ctx, state);
   for (let i = 0; i < BED_COLS * BED_ROWS; i++) drawBed(ctx, state, i);
   drawWell(ctx, state);
+  drawButterflies(ctx, state);
   drawToolbar(ctx, state);
   drawCanInHand(ctx, state);
   drawGardenLog(ctx, state);
