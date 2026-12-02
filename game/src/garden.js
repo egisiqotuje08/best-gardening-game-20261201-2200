@@ -62,6 +62,7 @@ export function newGame(seed = 1) {
     seedTool: 0,
     mouse: { x: 640, y: 300, down: false },
     banner: '',
+    bigBanner: null,
     bannerT: 0,
     bannerGold: false,
     bannerY: 118,

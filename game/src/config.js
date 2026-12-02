@@ -21,10 +21,10 @@ export const SEASONS = [
 // flecks, warm summer gold-green under a low sun, amber autumn grass strewn
 // with fallen leaves, and pale winter frost with snow resting on the beds.
 export const SEASON_TINTS = [
-  { grassA: '#63b04e', grassB: '#579f42', decor: 'blossom', skyA: '#aee3ff', skyB: '#e8f7ff', path: '#d9c48f' },
-  { grassA: '#6fae3f', grassB: '#639c36', decor: 'sunglow', skyA: '#8fd0ff', skyB: '#fff3cf', path: '#e0c98f' },
-  { grassA: '#8a9a3f', grassB: '#7d8c36', decor: 'leaves', skyA: '#ffd9a8', skyB: '#fff0d9', path: '#d9b77f' },
-  { grassA: '#7fae8e', grassB: '#719e80', decor: 'snow', skyA: '#bcd9ea', skyB: '#eef6fb', path: '#cfd8cf' },
+  { grassA: '#7cc45e', grassB: '#6db452', decor: 'blossom', skyA: '#bfe9ff', skyB: '#f2fbff', path: '#e6d6a4' },
+  { grassA: '#74b23e', grassB: '#67a234', decor: 'sunglow', skyA: '#7ec8ff', skyB: '#ffeec2', path: '#e8cf92' },
+  { grassA: '#93a03f', grassB: '#849234', decor: 'leaves', skyA: '#ffd9a8', skyB: '#fff0d9', path: '#d9b77f' },
+  { grassA: '#b9d2c4', grassB: '#a9c4b4', decor: 'snow', skyA: '#cfe4f2', skyB: '#f4fafd', path: '#e4ecec' },
 ];
 
 // Beds: a 6 by 3 grid of raised soil beds in the garden scene. The garden
@@ -127,7 +127,8 @@ export const COLORS = {
   grassB: '#549544',
   soilDry: '#c49a68',
   soilWet: '#5f3d22',
-  soilRich: '#4a2f18',
+  soilRich: '#3f2712',
+  soilTired: '#b8a888',
   gold: '#ffcf3f',
   leaf: '#3f9e4d',
   leafDark: '#2c7a38',

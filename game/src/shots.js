@@ -8,9 +8,9 @@
 
 import { CROPS, YEAR_DAYS, bedRect } from './config.js';
 import { clearBed, endDay, growthStage, harvestBed, isPrimeRipe, isRipe, newGame, plantBed, refillCan, rollOrder, rollSecondOrder, seasonOfDay, waterBed, weatherToday } from './garden.js';
-import { basketValue, buySeed, canDeliver, canDeliverOrder, deliverOrder, sellBasket } from './economy.js';
+import { basketValue, buySeed, canDeliver, canDeliverOrder, deliverOrder, gradeOf, sellBasket } from './economy.js';
 import { soilStateFor } from './soil.js';
-import { addFloat, spawnDroplets, spawnFrostSparkle, spawnPrimeSparkles, spawnSparkles, spawnSplashRing } from './fx.js';
+import { addFloat, spawnDroplets, spawnFrostSparkle, spawnPrimeSparkles, spawnSoilPuff, spawnSparkles, spawnSplashRing } from './fx.js';
 
 function bedCenter(index) {
   const r = bedRect(index);
@@ -184,6 +184,7 @@ function directedPlant(state, index, type) {
 
 function aimCanAtBed(state, fx, index) {
   const c = bedCenter(index);
+  const r = bedRect(index);
   state.tool = 'water';
   // the cursor rests on the bed itself: the gardener stands on the path
   // below it pouring, and the bed inspector reads this bed for the camera
@@ -192,9 +193,11 @@ function aimCanAtBed(state, fx, index) {
   state.lastBed = index;
   refillCan(state);
   if (state.beds[index].moisture < 3) waterBed(state, index);
-  spawnDroplets(fx, c.x + 11, c.y + 6, 14);
-  spawnSplashRing(fx, c.x + 11, c.y + 24);
-  addFloat(fx, c.x, bedRect(index).y - 20, 'Watered +2', '#bde8ff', 20);
+  spawnDroplets(fx, r.x + 132, r.y + 80, 14);
+  spawnSplashRing(fx, r.x + 132, r.y + 94);
+  // the float sits above the can, clear of the gardener's face, the hat
+  // and the empty-bed line on the row above
+  addFloat(fx, r.x + 212, r.y - 73, 'Watered +2', '#bde8ff', 24);
 }
 
 function stageCover(state, fx) {
@@ -280,117 +283,70 @@ function stageCover(state, fx) {
   clearBanner(state);
 }
 
-function stageWater(state, fx) {
-  runDays(state, 3); // day 4, Spring
-  // radishes planted today ripen by the water morning, so the shot shows
-  // the ripe stage beside the sprouts; their beds are protected from the
-  // morning harvest
-  const radishBeds = [];
-  gardenerMorning(state, { holdBasket: true });
-  for (let i = 0; i < state.beds.length && radishBeds.length < 2; i++) {
-    if (directedPlant(state, i, 0)) radishBeds.push(i);
+function stageSpring(state, fx) {
+  // Spring, Day 2: the year has just begun. Six beds sown yesterday are
+  // sprouts and young growth, nine more were sown this morning and show
+  // bare soil with seed dots, and three front beds still wait empty —
+  // the gardener stands there with the seed pouch in hand, mid-sowing.
+  const day1 = [[0, 1], [2, 2], [4, 3], [7, 0], [9, 1], [11, 0]];
+  for (const [bed, type] of day1) directedPlant(state, bed, type);
+  for (const [bed] of day1) {
+    if (state.can <= 0) refillCan(state);
+    waterBed(state, bed);
   }
-  endDay(state); // day 5
-  // pumpkins planted today are honest sprouts tomorrow morning
-  gardenerMorning(state, { holdBasket: true, keepBeds: radishBeds });
-  let sprouts = 0;
-  for (let i = 0; i < state.beds.length && sprouts < 2; i++) {
-    if (radishBeds.includes(i)) continue;
-    if (directedPlant(state, i, 3)) sprouts++;
+  endDay(state); // day 2
+  const day2 = [[1, 0], [3, 0], [5, 1], [6, 2], [8, 3], [10, 0], [12, 1], [14, 0], [16, 2]];
+  for (const [bed, type] of day2) directedPlant(state, bed, type);
+  // water the new sowings deep, leave a couple at starting moisture so
+  // the drops and soil shades vary across the young garden
+  for (const [bed] of day2) {
+    if ([3, 10].includes(bed)) continue;
+    if (state.can <= 0) refillCan(state);
+    waterBed(state, bed);
   }
-  endDay(state); // day 6
-  gardenerMorning(state, { holdBasket: true, waterMode: 'rescue', keepBeds: radishBeds });
-  // deliver an order the basket can fill, so the purse can restock the
-  // pouch: a gardener with no coins and no seeds reads as a broken game
+  buySeed(state, 0); // one radish seed back in the pouch for the camera
+  state.tool = 'seed';
+  state.seedTool = 0;
+  const c = bedCenter(15);
+  state.mouse.x = c.x;
+  state.mouse.y = c.y;
+  state.lastBed = 15;
+  const sown = bedCenter(14);
+  spawnSoilPuff(fx, sown.x, sown.y + 18);
+  addFloat(fx, sown.x + 34, bedRect(14).y - 46, 'Sown — ripe day 4', '#d9f2c2', 21);
+  clearBanner(state);
+}
+
+function stageSummer(state, fx) {
+  // Summer, Day 11: the garden at full stretch under a warm sky. Ripe
+  // beds stand loaded, the basket is full, and the gardener pours over
+  // a front-row crop still on its way up — watering as the hero act.
+  runDays(state, 8); // day 9
+  runDays(state, 2, { holdBasket: true }); // day 11, basket filling
+  gardenerMorning(state, { keepRipe: 5, holdBasket: true });
   for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order); tries++) {
     state.order = rollOrder(state);
   }
   state.order2 = rollSecondOrder(state);
-  deliverOrder(state);
+  for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order2); tries++) {
+    state.order2 = rollSecondOrder(state);
+  }
   restockPouch(state);
-  // the can pours over a front-row bed that is still thirsty, so the soil
-  // visibly darkens under the arc against its drier neighbours
-  const frontFirst = [14, 13, 15, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
-  const target = frontFirst.find((i) => state.beds[i].crop && state.beds[i].moisture < 3)
+  const frontFirst = [14, 15, 13, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
+  const target = frontFirst.find((i) => growthStage(state.beds[i].crop) === 2)
+    ?? frontFirst.find((i) => growthStage(state.beds[i].crop) === 3)
     ?? frontFirst.find((i) => state.beds[i].crop)
     ?? 14;
   aimCanAtBed(state, fx, target);
   clearBanner(state);
 }
 
-function stageHarvest(state, fx) {
-  runDays(state, 11); // day 12 morning
-  // a pumpkin patch planted today ripens on the harvest morning (six
-  // nights); its beds are protected while the rest of the garden is
-  // farmed normally, so stages stay staggered around the patch
-  const patchBeds = [];
-  gardenerMorning(state, { holdBasket: true });
-  let pumpkins = 0;
-  for (let i = 0; i < state.beds.length && pumpkins < 5; i++) {
-    if (directedPlant(state, i, 3)) {
-      patchBeds.push(i);
-      pumpkins++;
-    }
-  }
-  endDay(state);
-  runDays(state, 5, { holdBasket: true, keepBeds: patchBeds }); // day 18, Autumn
-  // the morning harvest, floats still in the air: exactly two beds are
-  // lifted — one on the front row, one above it — and their labels float
-  // above their own beds, staggered so they never print over each other.
-  // Every other ripe bed stays standing so the garden still looks loaded.
-  const ripeBeds = state.beds.map((b, i) => i).filter((i) => isRipe(state.beds[i].crop));
-  const frontRipe = ripeBeds.find((i) => i >= 12);
-  // the second float rides a middle-row bed when one is ripe, so its label
-  // stays over the beds and never climbs onto the calendar panel
-  const upperRipe = ripeBeds.find((i) => i >= 6 && i < 12) ?? ripeBeds.find((i) => i < 12 && i !== frontRipe);
-  const toHarvest = [frontRipe, upperRipe].filter((i) => i !== undefined);
-  if (toHarvest.length < 2) {
-    for (const i of ripeBeds) {
-      if (toHarvest.length >= 2) break;
-      if (!toHarvest.includes(i)) toHarvest.push(i);
-    }
-  }
-  toHarvest.forEach((i, n) => {
-    const res = harvestBed(state, i);
-    if (!res.ok) return;
-    const c = bedCenter(i);
-    const fy = Math.max(112, bedRect(i).y - 20 - n * 22);
-    if (res.prime) {
-      addFloat(fx, c.x, fy, `+1 ★ PRIME ${CROPS[res.type].name}`, '#ffec9e', 20);
-      spawnPrimeSparkles(fx, c.x, c.y - 8, 16);
-    } else {
-      addFloat(fx, c.x, fy, `+1 ${CROPS[res.type].name}`, '#ffec9e');
-      spawnSparkles(fx, c.x, c.y - 8, 10);
-    }
-  });
-  // make sure today's main order is one the full basket can fill, then
-  // deliver it: the panel shows the main order delivered with the
-  // smaller second order still open, and no third label competes with
-  // the two harvest floats
-  for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order); tries++) {
-    state.order = rollOrder(state);
-  }
-  state.order2 = rollSecondOrder(state);
-  deliverOrder(state);
-  gardenerPlant(state);
-  gardenerWater(state);
-  refillCan(state);
-  restockPouch(state);
-  state.tool = 'harvest';
-  const focus = [14, 13, 15, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5].find((i) => isRipe(state.beds[i].crop)) ?? 14;
-  const c = bedCenter(focus);
-  state.mouse.x = c.x;
-  state.mouse.y = c.y;
-  state.lastBed = focus;
-  clearBanner(state);
-}
-
 function stageWinter(state, fx) {
-  runDays(state, 21); // day 22 morning, Winter
-  runDays(state, 2, { holdBasket: true }); // day 24; the basket fills for the camera
-  // radishes planted today ripen prime on the winter morning: the one crop
-  // that still hurries through the cold. They go on the front row so the
-  // gardener waters one from the front path
+  // Winter, Day 28: the year closes under snow. Radishes sown on Day 26
+  // ripen prime through the cold on the front row, the last orders are
+  // delivered and the basket sold, and the YEAR COMPLETE banner rides
+  // the fence band over the snowy beds.
+  runDays(state, 25); // day 26 morning
   gardenerMorning(state, { holdBasket: true });
   let radishes = 0;
   for (let i = 12; i < state.beds.length && radishes < 3; i++) {
@@ -399,9 +355,9 @@ function stageWinter(state, fx) {
   for (let i = 0; i < state.beds.length && radishes < 3; i++) {
     if (directedPlant(state, i, 0)) radishes++;
   }
-  endDay(state); // day 25
+  endDay(state); // day 27
   gardenerMorning(state, { holdBasket: true });
-  endDay(state); // day 26
+  endDay(state); // day 28
   gardenerMorning(state, { keepRipe: 3, holdBasket: true, waterMode: 'none' });
   for (let i = 0; i < state.beds.length; i++) {
     const bed = state.beds[i];
@@ -410,11 +366,14 @@ function stageWinter(state, fx) {
       waterBed(state, i);
     }
   }
+  while (canDeliver(state)) deliverOrder(state);
+  sellBasket(state);
   restockPouch(state);
   // the can pours over a prime front-row radish from the front path
-  const frontFirst = [14, 13, 15, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
+  const frontFirst = [14, 15, 13, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
   const target = frontFirst.find((i) => isPrimeRipe(state.beds[i].crop))
     ?? frontFirst.find((i) => isRipe(state.beds[i].crop))
+    ?? frontFirst.find((i) => state.beds[i].crop)
     ?? 14;
   aimCanAtBed(state, fx, target);
   // frost glitter drifting over the snow-capped beds
@@ -422,12 +381,11 @@ function stageWinter(state, fx) {
     const c = bedCenter(i);
     spawnFrostSparkle(fx, c.x, c.y - 20, 8);
   }
-  // the day banner rides the slim strip under the calendar, over the
-  // fence: a day ending cleanly, frost on its way, beds fully visible
-  state.banner = `Day ${state.day} — Winter · ${weatherToday(state) === 'frost' ? 'Frost tonight' : 'Snow on the beds'}`;
-  state.bannerGold = false;
-  state.bannerT = 1;
-  state.bannerY = 88;
+  clearBanner(state);
+  state.bigBanner = {
+    title: 'YEAR COMPLETE',
+    sub: `Grade ${gradeOf(state.earned)} · ${state.earned} coins earned · ${state.harvested} crops harvested`,
+  };
 }
 
 function stageYear(state) {
@@ -440,8 +398,8 @@ function stageYear(state) {
 export function stageScene(state, fx, scene) {
   state.screen = 'play';
   if (scene === 'cover') stageCover(state, fx);
-  else if (scene === 'water') stageWater(state, fx);
-  else if (scene === 'harvest') stageHarvest(state, fx);
+  else if (scene === 'spring') stageSpring(state, fx);
+  else if (scene === 'summer') stageSummer(state, fx);
   else if (scene === 'winter') stageWinter(state, fx);
   else if (scene === 'year') stageYear(state);
   state.shotFx = scene;

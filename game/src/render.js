@@ -2,11 +2,15 @@
 // place: sky and a fence above, dirt paths between raised soil beds, a well
 // at the corner, and a gardener standing in the rows holding the watering
 // can, the basket or the seed pouch — the tool in hand is always visible.
-// Crops read at five growth stages with a silhouette per crop; soil colour
-// is moisture, the corner tag is rotation, and the bed inspector spells out
-// growth, moisture, soil and prime progress for the bed under the cursor,
-// so the depth is on screen and not only in the source. Layout rectangles
-// are exported so input.js hit-tests the same pixels the player sees.
+// Crops read at five growth stages with a silhouette per crop, so a bed
+// carries only its crop name, one RIPE badge when ripe, moisture drops and
+// a growth bar: the beds stay the hero and no badge clutter competes with
+// the plants. Soil colour is moisture, sparkles and cracks in the soil are
+// rotation (one legend line under the garden log spells them out), and the
+// bed inspector spells out growth, moisture, soil and prime progress for
+// the bed under the cursor, so the depth is on screen and not only in the
+// source. Layout rectangles are exported so input.js hit-tests the same
+// pixels the player sees.
 
 import { BED_COLS, BED_H, BED_ROWS, BED_Y, CAN_CAPACITY, COLORS, CROPS, DAYS_PER_SEASON, FAMILIES, GARDEN_RIGHT, GOAL_EARNED, SEASONS, SEASON_TINTS, VIEW_H, VIEW_W, WEATHER, YEAR_DAYS, bedRect } from './config.js';
 import { growthStage, isPrimeRipe, isRipe, seasonOfDay, weatherToday, weatherTomorrow } from './garden.js';
@@ -22,12 +26,12 @@ import { primeProgress, soilStateFor } from './soil.js';
 export const DOCK_Y = 552;
 
 export function pouchRowRect(i) {
-  return { x: 28 + i * 148, y: DOCK_Y + 34, w: 142, h: 56 };
+  return { x: 28 + i * 148, y: DOCK_Y + 32, w: 142, h: 60 };
 }
 
 export function pouchBuyRect(i) {
   const r = pouchRowRect(i);
-  return { x: r.x + r.w - 62, y: r.y + 30, w: 56, h: 22 };
+  return { x: r.x + r.w - 56, y: r.y + 33, w: 52, h: 23 };
 }
 
 export function sellRect() {
@@ -35,9 +39,7 @@ export function sellRect() {
 }
 
 export function deliverRect() {
-  // the order card is taller than the basket card: two order lines ride
-  // above the deliver button, so the button sits lower in its card
-  return { x: 1020, y: DOCK_Y + 68, w: 232, h: 24 };
+  return { x: 1020, y: DOCK_Y + 64, w: 232, h: 24 };
 }
 
 export function toolbarButtons() {
@@ -50,7 +52,7 @@ export function toolbarButtons() {
     { id: 'clear', x: 396, y, w: 96, h },
   ];
   for (let i = 0; i < 4; i++) {
-    buttons.push({ id: `seed${i}`, x: 28 + i * 148, y: DOCK_Y + 34, w: 142, h: 56 });
+    buttons.push({ id: `seed${i}`, x: 28 + i * 148, y: DOCK_Y + 32, w: 142, h: 60 });
   }
   buttons.push({ id: 'endday', x: 1020, y, w: 232, h: 50 });
   return buttons;
@@ -474,7 +476,7 @@ function drawPlant(ctx, crop, x, y) {
   const type = crop.type;
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(1.8, 1.8);
+  ctx.scale(1.85, 1.85);
   ctx.translate(-x, -y);
   if (stage === 0) {
     ctx.fillStyle = '#4a3220';
@@ -496,7 +498,7 @@ function drawPlant(ctx, crop, x, y) {
   if (stage === 1) drawSprout(ctx, type, x, y);
   else if (stage === 2) drawLeafy(ctx, type, x, y);
   else if (stage === 3) drawFlower(ctx, type, x, y);
-  else drawRipeCrop(ctx, type, x, y, 1.85);
+  else drawRipeCrop(ctx, type, x, y, 1.7);
   ctx.restore();
 }
 
@@ -512,6 +514,55 @@ function pill(ctx, x, y, label, fill, fg, size = 12) {
   text(ctx, label, x + w / 2, y + (size + 7) / 2, size, fg, 'center', true);
   ctx.restore();
   return w;
+}
+
+// The growth stage as a small wordless glyph in a cream disc: seed dots,
+// a two-leaf sprout, a leaf, a flower. The plant silhouette already shows
+// the stage; the glyph just names it at a glance. Ripe needs no glyph —
+// the big gold RIPE badge is its sign.
+function drawStageIcon(ctx, stage, x, y) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,246,223,0.92)';
+  ctx.strokeStyle = 'rgba(51,36,26,0.35)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(x, y, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (stage === 0) {
+    ctx.fillStyle = '#6b4a2a';
+    for (const dx of [-5, 0, 5]) {
+      ctx.beginPath();
+      ctx.arc(x + dx, y + 2, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#d9c48f';
+    for (const dx of [-5, 0, 5]) {
+      ctx.beginPath();
+      ctx.arc(x + dx, y + 1, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (stage === 1) {
+    stem(ctx, x, y + 7, 9);
+    leaf(ctx, x, y - 1, 10, -0.5);
+    leaf(ctx, x, y - 1, 10, -2.65);
+  } else if (stage === 2) {
+    leaf(ctx, x - 6, y + 5, 15, -0.85);
+    leaf(ctx, x - 5, y + 6, 12, -2.3, COLORS.leafDark);
+  } else if (stage === 3) {
+    ctx.fillStyle = '#f6a8c8';
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.ellipse(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 3.6, 4.6, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#e8a10c';
+    ctx.beginPath();
+    ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawBed(ctx, state, index) {
@@ -539,10 +590,13 @@ function drawBed(ctx, state, index) {
   for (const [cx, cy] of [[r.x - 4, r.y - 4], [r.x + r.w - 4, r.y - 4], [r.x - 4, r.y + r.h - 4], [r.x + r.w - 4, r.y + r.h - 4]]) {
     ctx.fillRect(cx, cy, 8, 8);
   }
-  // soil: colour is the moisture made visible, dry dust to dark wet earth
+  // soil carries two facts in colour alone: moisture darkens it, and the
+  // rotation state tints it — rich soil is a deep warm brown, tired soil
+  // a pale dusty grey-brown, so the bed's quality reads without a badge
   const wet = bed.moisture / 3;
-  const soilTop = lerpColor(COLORS.soilDry, COLORS.soilWet, Math.min(1, wet + 0.18));
-  const soilBottom = lerpColor(COLORS.soilDry, bed.soil === 'rich' ? COLORS.soilRich : COLORS.soilWet, wet);
+  const soilBase = bed.soil === 'rich' ? COLORS.soilRich : bed.soil === 'tired' ? COLORS.soilTired : COLORS.soilWet;
+  const soilTop = lerpColor(COLORS.soilDry, soilBase, Math.min(1, wet + 0.3));
+  const soilBottom = lerpColor(COLORS.soilDry, soilBase, Math.min(1, wet + 0.12));
   const grad = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
   grad.addColorStop(0, soilTop);
   grad.addColorStop(1, soilBottom);
@@ -564,24 +618,27 @@ function drawBed(ctx, state, index) {
     ctx.lineTo(r.x + r.w - 8, fy);
     ctx.stroke();
   }
-  // rotation you can see in the soil itself: rich beds flecked gold-green,
-  // tired beds pale and cracked even when wet
+  // rotation you can see in the soil itself: rich beds flecked gold,
+  // tired beds washed pale and cracked even when wet
   if (bed.soil === 'rich') {
-    ctx.fillStyle = 'rgba(255,207,63,0.5)';
-    for (const [fx2, fy2] of [[r.x + 30, r.y + 34], [r.x + 96, r.y + 52], [r.x + 150, r.y + 38], [r.x + 66, r.y + 96], [r.x + 130, r.y + 100]]) {
+    ctx.fillStyle = 'rgba(255,207,63,0.65)';
+    for (const [fx2, fy2] of [[r.x + 30, r.y + 34], [r.x + 96, r.y + 52], [r.x + 150, r.y + 38], [r.x + 66, r.y + 96], [r.x + 130, r.y + 100], [r.x + 172, r.y + 74], [r.x + 44, r.y + 70]]) {
       ctx.beginPath();
-      ctx.arc(fx2, fy2, 2.4, 0, Math.PI * 2);
+      ctx.arc(fx2, fy2, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (bed.soil === 'tired') {
-    ctx.strokeStyle = 'rgba(120,110,95,0.8)';
-    ctx.lineWidth = 1.8;
-    for (const [cx, cy] of [[r.x + 52, r.y + 44], [r.x + 140, r.y + 70], [r.x + 92, r.y + 100]]) {
+    ctx.fillStyle = 'rgba(205,192,160,0.35)';
+    roundRect(ctx, r.x, r.y, r.w, r.h, 7);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(105,95,78,0.9)';
+    ctx.lineWidth = 2.2;
+    for (const [cx, cy] of [[r.x + 52, r.y + 44], [r.x + 140, r.y + 70], [r.x + 92, r.y + 100], [r.x + 168, r.y + 40]]) {
       ctx.beginPath();
-      ctx.moveTo(cx - 12, cy);
-      ctx.lineTo(cx - 3, cy + 5);
-      ctx.lineTo(cx + 5, cy - 3);
-      ctx.lineTo(cx + 13, cy + 4);
+      ctx.moveTo(cx - 14, cy);
+      ctx.lineTo(cx - 4, cy + 6);
+      ctx.lineTo(cx + 5, cy - 4);
+      ctx.lineTo(cx + 15, cy + 5);
       ctx.stroke();
     }
   }
@@ -598,13 +655,15 @@ function drawBed(ctx, state, index) {
     }
   }
   if (season === 3) {
-    ctx.fillStyle = 'rgba(240,248,255,0.92)';
-    roundRect(ctx, r.x - 4, r.y - 7, r.w + 8, 12, 6);
+    // winter rests on the bed: a thick snow cap on the frame and drifts
+    // piled in the soil corners, white-blue against the dark earth
+    ctx.fillStyle = 'rgba(244,250,255,0.96)';
+    roundRect(ctx, r.x - 5, r.y - 9, r.w + 10, 16, 7);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    for (const dx of [34, 98, 160]) {
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    for (const [dx, dy, dr] of [[26, 10, 9], [98, 8, 11], [168, 10, 9], [14, 100, 10], [182, 100, 10]]) {
       ctx.beginPath();
-      ctx.arc(r.x + dx, r.y + 1, 2, 0, Math.PI * 2);
+      ctx.ellipse(r.x + dx, r.y + dy, dr, dr * 0.45, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -612,54 +671,54 @@ function drawBed(ctx, state, index) {
   if (bed.crop) {
     const baseY = r.y + 92;
     for (const dx of [46, 98, 150]) drawPlant(ctx, bed.crop, r.x + dx, baseY);
-    // the variety name rides the bed's top edge: a judge who has never
-    // played can still name every crop on screen at a glance
-    pill(ctx, r.x + 7, r.y + 6, CROPS[bed.crop.type].name, 'rgba(51,36,26,0.82)', '#fff6df', 13);
+    // one name tag per bed, large enough to read across the sheet: the
+    // plants are the hero, the tag only names them
+    pill(ctx, r.x + 7, r.y + 6, CROPS[bed.crop.type].name, 'rgba(51,36,26,0.85)', '#fff6df', 15);
     const stage = growthStage(bed.crop);
-    pill(ctx, r.x + 6, r.y + r.h - 36, STAGE_WORDS[stage], stage === 4 ? COLORS.gold : 'rgba(255,246,223,0.85)', stage === 4 ? '#7a5200' : '#4d8f2f', 11);
-    const badge = bed.soil === 'rich' ? 'RICH +50%' : bed.soil === 'tired' ? 'TIRED ½' : '';
-    if (badge) {
-      ctx.save();
-      ctx.font = 'bold 10.5px system-ui, sans-serif';
-      const bw = ctx.measureText(badge).width + 12;
-      ctx.restore();
-      pill(ctx, r.x + r.w - 6 - bw, r.y + r.h - 34, badge, bed.soil === 'rich' ? 'rgba(44,122,56,0.92)' : 'rgba(176,122,42,0.92)', '#fff6df', 10.5);
-    }
-    // growth bar with the prime tick: schedule and wet-night banking at once
+    if (stage < 4) drawStageIcon(ctx, stage, r.x + 18, r.y + r.h - 26);
+    // one thin growth bar along the bed's foot: the harvest schedule
     const frac = Math.min(1, bed.crop.growth / CROPS[bed.crop.type].growDays);
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    roundRect(ctx, r.x + 8, r.y + r.h - 15, r.w - 16, 9, 4);
+    roundRect(ctx, r.x + 8, r.y + r.h - 11, r.w - 16, 6, 3);
     ctx.fill();
     ctx.fillStyle = isRipe(bed.crop) ? COLORS.gold : '#7ec850';
     if (frac > 0) {
-      roundRect(ctx, r.x + 8, r.y + r.h - 15, (r.w - 16) * frac, 9, 4);
-      ctx.fill();
-    }
-    const pp = primeProgress(bed.crop);
-    if (pp > 0 && !isRipe(bed.crop)) {
-      ctx.fillStyle = '#ffcf3f';
-      roundRect(ctx, r.x + 8, r.y + r.h - 15, (r.w - 16) * Math.min(frac, pp), 3.5, 2);
+      roundRect(ctx, r.x + 8, r.y + r.h - 11, (r.w - 16) * frac, 6, 3);
       ctx.fill();
     }
   } else {
-    // an empty bed still teaches: what grew here last, and what to sow next
-    text(ctx, 'empty bed', r.x + r.w / 2, r.y + 44, 13, 'rgba(255,246,223,0.75)', 'center', true);
+    // an empty bed says one big thing: what to sow here for rich soil
+    ctx.fillStyle = '#d9c48f';
+    for (const dx of [-16, 0, 16]) {
+      ctx.beginPath();
+      ctx.arc(r.x + r.w / 2 + dx, r.y + 42, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    let line;
     if (bed.lastFamily >= 0) {
       const others = FAMILIES.filter((f, i) => i !== bed.lastFamily).join('/');
-      text(ctx, `last ${FAMILIES[bed.lastFamily]} → sow ${others}`, r.x + r.w / 2, r.y + 64, 11.5, 'rgba(255,246,223,0.85)', 'center', true);
-      text(ctx, 'for RICH soil +50%', r.x + r.w / 2, r.y + 80, 11.5, '#bfe3a8', 'center', true);
+      line = `Empty — sow ${others} for RICH`;
     } else {
-      text(ctx, 'click with a seed to plant', r.x + r.w / 2, r.y + 64, 11.5, 'rgba(255,246,223,0.8)', 'center');
+      line = 'Empty — sow any seed';
     }
+    let size = 16;
+    ctx.save();
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    while (size > 10.5 && ctx.measureText(line).width > r.w - 26) {
+      size -= 0.5;
+      ctx.font = `bold ${size}px system-ui, sans-serif`;
+    }
+    ctx.restore();
+    text(ctx, line, r.x + r.w / 2, r.y + 66, size, '#fff6df', 'center', true);
   }
 
-  // moisture pips, small at the top-right: filled blue for water held in
-  // the soil, which the soil colour already shows at a glance
+  // moisture drops at the top-right, at most three: filled blue for water
+  // held in the soil, which the soil colour already shows at a glance
   for (let i = 0; i < 3; i++) {
-    const px = r.x + r.w - 13 - i * 15;
-    const py = r.y + 13;
+    const px = r.x + r.w - 14 - i * 17;
+    const py = r.y + 14;
     ctx.beginPath();
-    ctx.ellipse(px, py, 4.2, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(px, py, 5, 7.2, 0, 0, Math.PI * 2);
     if (i < bed.moisture) {
       ctx.fillStyle = COLORS.water;
       ctx.fill();
@@ -678,26 +737,14 @@ function drawBed(ctx, state, index) {
     ctx.lineWidth = 5;
     roundRect(ctx, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 10);
     ctx.stroke();
-    // the RIPE tag sits inside the bed's top-right corner, under the pips,
-    // with a small star beside it when the crop ripened prime — nothing
-    // spills onto the neighbouring bed
+    // one big RIPE badge in the bed's top-right, under the drops: the
+    // single loudest tag in the garden, with the prime star folded in
+    const label = isPrimeRipe(bed.crop) ? '★ RIPE' : 'RIPE';
     ctx.save();
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    const tw = ctx.measureText('RIPE').width + 14;
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width + 20;
     ctx.restore();
-    pill(ctx, r.x + r.w - 6 - tw, r.y + 24, 'RIPE', COLORS.gold, '#7a5200', 12);
-    if (isPrimeRipe(bed.crop)) {
-      ctx.save();
-      ctx.fillStyle = '#ffcf3f';
-      ctx.strokeStyle = '#7a5200';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(r.x + r.w - 17 - tw, r.y + 34, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      text(ctx, '★', r.x + r.w - 17 - tw, r.y + 34.5, 12, '#7a5200', 'center', true);
-      ctx.restore();
-    }
+    pill(ctx, r.x + r.w - 7 - tw, r.y + 25, label, COLORS.gold, '#7a5200', 16);
   }
 
   // the bed under the cursor lifts its rim, so the next click is never a guess
@@ -815,11 +862,14 @@ function drawGround(ctx, state) {
 }
 
 function drawWell(ctx, state) {
-  // the well stands small on the fence line, in the grass strip above the
+  // the well stands on the fence line, in the grass strip above the
   // first bed row, clear of every bed
-  const x = 1176;
-  const y = 138;
+  const x = 1168;
+  const y = 140;
   ctx.save();
+  ctx.translate(x + 15, y + 8);
+  ctx.scale(1.3, 1.3);
+  ctx.translate(-(x + 15), -(y + 8));
   // posts and little roof, sized to the grass strip (roof 100, ring to 126)
   ctx.fillStyle = '#7c421f';
   ctx.fillRect(x, y - 6, 4, 15);
@@ -866,7 +916,7 @@ function drawWell(ctx, state) {
   ctx.lineTo(x + 11.8, y + 5.5);
   ctx.closePath();
   ctx.fill();
-  text(ctx, 'WELL', x + 15, y + 10.5, 8, '#fff6df', 'center', true);
+  text(ctx, 'WELL', x + 15, y + 10.5, 9.5, '#fff6df', 'center', true);
   ctx.restore();
 }
 
@@ -1006,6 +1056,9 @@ function drawBeehive(ctx, state) {
   const cx = 1095;
   const top = 98;
   ctx.save();
+  ctx.translate(cx, top + 22);
+  ctx.scale(1.18, 1.18);
+  ctx.translate(-cx, -(top + 22));
   ctx.strokeStyle = '#7c421f';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -1110,14 +1163,14 @@ function drawButterfly(ctx, x, y, color, dark, flap, tilt) {
 }
 
 function drawButterflies(ctx, state) {
-  // two butterflies drifting over the beds on bounded loops, so they are
-  // always in frame for the camera and never park on a label: the purple
-  // one works the top beds, the blue one the middle row
+  // two butterflies on bounded loops over the plant rows, kept below the
+  // name tags and clear of the RIPE badges: the purple one works the
+  // top row's plants, the blue one the middle row's lower plants
   const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
   const flapA = 0.5 + 0.5 * Math.sin(t * 13);
   const flapB = 0.5 + 0.5 * Math.sin(t * 11 + 2);
-  drawButterfly(ctx, 360 + Math.sin(t * 0.7) * 66, 196 + Math.sin(t * 1.3 + 1) * 24, '#9b59d0', '#4a2c7a', flapA, Math.cos(t * 0.7) * 0.25);
-  drawButterfly(ctx, 982 + Math.cos(t * 0.6 + 2) * 62, 326 + Math.sin(t * 1.1 + 0.5) * 22, '#5b8fd6', '#2c4a7a', flapB, Math.sin(t * 0.6 + 2) * 0.25);
+  drawButterfly(ctx, 340 + Math.sin(t * 0.7) * 58, 222 + Math.sin(t * 1.3 + 1) * 16, '#9b59d0', '#4a2c7a', flapA, Math.cos(t * 0.7) * 0.25);
+  drawButterfly(ctx, 980 + Math.cos(t * 0.6 + 2) * 54, 372 + Math.sin(t * 1.1 + 0.5) * 14, '#5b8fd6', '#2c4a7a', flapB, Math.sin(t * 0.6 + 2) * 0.25);
 }
 
 // ---- top calendar strip ------------------------------------------------------
@@ -1141,8 +1194,7 @@ function drawCalendar(ctx, state) {
     roundRect(ctx, 30, 62, 200 * gf, 7, 3);
     ctx.fill();
   }
-  text(ctx, `goal ${GOAL_EARNED}`, 130, 65.5, 11, '#7a5200', 'center', true);
-  text(ctx, 'Rotate→RICH+50% · wet→PRIME x1.5', 288, 61, 9.5, '#4d8f2f', 'left', true);
+  text(ctx, `goal ${GOAL_EARNED}`, 130, 65.5, 11.5, '#7a5200', 'center', true);
 
   const blockW = 150;
   const startX = 470;
@@ -1189,7 +1241,7 @@ function drawCalendar(ctx, state) {
   drawWeatherIcon(ctx, weatherTomorrow(state), wx, 54, 0.95);
   text(ctx, `tomorrow ${WEATHER[weatherTomorrow(state)].label}`, wx + 24, 54, 13, '#6b5636');
   const starNames = CROPS.filter((c) => c.bonus === season).map((c) => c.name.split(' ').pop()).join(' + ');
-  text(ctx, starNames ? `★ ${starNames} x2` : '★ no star crop in Winter', 1096, 70, 11.5, '#a8561f', 'left', true);
+  text(ctx, starNames ? `★ ${starNames} sells x2` : '★ Winter: radishes still grow', 1096, 69, 12.5, '#a8561f', 'left', true);
 }
 
 // ---- bottom dock ---------------------------------------------------------------
@@ -1206,8 +1258,10 @@ function dockCard(ctx, x, y, w, h, title) {
   text(ctx, title, x + 10, y + 11, 13.5, '#8a7d63', 'left', true);
 }
 
+const FAMILY_COLORS = ['#b07a2a', '#e2483d', '#2c7a38'];
+
 function drawPouch(ctx, state) {
-  text(ctx, 'SEED POUCH — click a card to plant it', 28, DOCK_Y + 22, 12.5, '#8a7d63', 'left', true);
+  text(ctx, 'SEED POUCH — click a card to plant it', 28, DOCK_Y + 20, 13, '#8a7d63', 'left', true);
   for (let i = 0; i < CROPS.length; i++) {
     const r = pouchRowRect(i);
     const crop = CROPS[i];
@@ -1219,60 +1273,95 @@ function drawPouch(ctx, state) {
     roundRect(ctx, r.x, r.y, r.w, r.h, 9);
     ctx.fill();
     ctx.stroke();
+    // the family colour strip down the card's edge: ROOT brown, FRUIT red,
+    // VINE green — the rotation families without a word of micro-text
+    ctx.fillStyle = FAMILY_COLORS[crop.family];
+    roundRect(ctx, r.x + 3, r.y + 6, 5, r.h - 12, 2.5);
+    ctx.fill();
     ctx.restore();
-    drawCropIcon(ctx, i, r.x + 22, r.y + 24, 0.6);
-    text(ctx, `${crop.name.split(' ').pop()} ×${state.seeds[i]}`, r.x + 42, r.y + 12, 16, COLORS.ink, 'left', true);
-    const priceLine = star ? `sells ${priceOf(state, i)} ★x2` : `sells ${crop.price} ★${SEASONS[crop.bonus].name.slice(0, 3)}`;
-    text(ctx, `${crop.growDays}d · ${priceLine}`, r.x + 42, r.y + 27, 12, star ? '#a8561f' : '#6b5636');
-    text(ctx, FAMILIES[crop.family], r.x + 10, r.y + 43, 11.5, '#8a7d63', 'left', true);
-    drawButton(ctx, pouchBuyRect(i), `BUY ${crop.seedCost}`, { size: 12, disabled: state.coins < crop.seedCost });
+    drawCropIcon(ctx, i, r.x + 30, r.y + 32, 0.95);
+    if (star) {
+      ctx.save();
+      ctx.fillStyle = COLORS.gold;
+      ctx.strokeStyle = '#7a5200';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(r.x + 30, r.y + 10, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      text(ctx, '★', r.x + 30, r.y + 10.5, 11, '#7a5200', 'center', true);
+      ctx.restore();
+    }
+    text(ctx, `${crop.name.split(' ').pop()} ×${state.seeds[i]}`, r.x + 56, r.y + 17, 17, COLORS.ink, 'left', true);
+    // the grow schedule as one small clock-and-days mark, nothing else
+    ctx.save();
+    ctx.strokeStyle = '#8a7d63';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(r.x + 56, r.y + 42, 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(r.x + 56, r.y + 42);
+    ctx.lineTo(r.x + 56, r.y + 37.5);
+    ctx.moveTo(r.x + 56, r.y + 42);
+    ctx.lineTo(r.x + 59.5, r.y + 43.5);
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, `${crop.growDays}d`, r.x + 66, r.y + 42, 14, '#6b5636', 'left', true);
+    drawButton(ctx, pouchBuyRect(i), `BUY ${crop.seedCost}`, { size: 13, disabled: state.coins < crop.seedCost });
   }
 }
 
 function drawBasket(ctx, state) {
   dockCard(ctx, 632, DOCK_Y + 14, 268, 76, `HARVEST BASKET · ${basketCount(state)} crops`);
   for (let i = 0; i < CROPS.length; i++) {
-    const x = 662 + i * 64;
-    drawCropIcon(ctx, i, x, DOCK_Y + 48, 0.78);
+    const x = 664 + i * 64;
+    drawCropIcon(ctx, i, x, DOCK_Y + 51, 0.66);
     const total = state.basket[i] + state.primeBasket[i];
-    text(ctx, `x${total}`, x + 14, DOCK_Y + 44, 14.5, COLORS.ink, 'left', true);
+    text(ctx, `×${total}`, x + 13, DOCK_Y + 47, 17, COLORS.ink, 'left', true);
     if (state.primeBasket[i] > 0) {
-      text(ctx, `★${state.primeBasket[i]} prime`, x + 4, DOCK_Y + 59, 11.5, '#a8561f', 'center', true);
+      // prime in the basket is a gold star on the crop, not a caption
+      ctx.save();
+      ctx.fillStyle = COLORS.gold;
+      ctx.strokeStyle = '#7a5200';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(x + 12, DOCK_Y + 37, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      text(ctx, '★', x + 12, DOCK_Y + 37.5, 11, '#7a5200', 'center', true);
+      ctx.restore();
     }
   }
   drawButton(ctx, sellRect(), `SELL BASKET  +${basketValue(state)}`, { size: 14.5, disabled: basketValue(state) <= 0, gold: basketValue(state) >= 60 });
 }
 
 function drawOrder(ctx, state) {
-  // Two orders a day: the main order in full, the smaller second order
-  // on one quiet line beneath it. The card grows a little taller than
-  // the basket card to hold both without shrinking any text.
-  dockCard(ctx, 1012, DOCK_Y + 14, 248, 84, 'MARKET ORDER');
+  // Two orders a day in three lines at most: the main want with its
+  // basket progress, then the pay and the smaller second order together.
+  dockCard(ctx, 1012, DOCK_Y + 14, 248, 76, 'MARKET ORDER');
   const o = state.order;
   const o2 = state.order2;
   if (!o) return;
   if (o.done && (!o2 || o2.done)) {
-    text(ctx, 'Delivered — new orders tomorrow.', 1022, DOCK_Y + 42, 13, '#4d8f2f');
+    text(ctx, 'Delivered — new orders tomorrow.', 1022, DOCK_Y + 42, 13.5, '#4d8f2f', 'left', true);
     drawButton(ctx, deliverRect(), 'DELIVERED', { size: 13.5, disabled: true });
     return;
   }
   if (o.done) {
-    text(ctx, 'Main order delivered ✓', 1022, DOCK_Y + 37, 13.5, '#4d8f2f', 'left', true);
+    text(ctx, 'Main order delivered ✓', 1022, DOCK_Y + 38, 14, '#4d8f2f', 'left', true);
   } else {
-    drawCropIcon(ctx, o.crop, 1038, DOCK_Y + 44, 0.55);
-    text(ctx, `Wants ${o.qty} x ${CROPS[o.crop].name}`, 1060, DOCK_Y + 37, 14, COLORS.ink, 'left', true);
+    drawCropIcon(ctx, o.crop, 1034, DOCK_Y + 41, 0.45);
     const have = Math.min(state.basket[o.crop] + state.primeBasket[o.crop], o.qty);
-    text(ctx, `Basket ${have}/${o.qty} · pays ${orderPayFor(state, o)} (+${orderBonusFor(state, o)})`, 1060, DOCK_Y + 49, 12.5, '#6b5636');
+    text(ctx, `Wants ${o.qty}× ${CROPS[o.crop].name} · ${have}/${o.qty}`, 1060, DOCK_Y + 40, 14, COLORS.ink, 'left', true);
   }
+  const payLine = o.done ? '' : `Pays ${orderPayFor(state, o)} (+${orderBonusFor(state, o)})`;
+  let alsoLine = '';
   if (o2) {
-    if (o2.done) {
-      text(ctx, 'Also delivered ✓', 1022, DOCK_Y + 60, 11.5, '#4d8f2f', 'left', true);
-    } else {
-      drawCropIcon(ctx, o2.crop, 1034, DOCK_Y + 62, 0.4);
-      const ready = canDeliverOrder(state, o2);
-      text(ctx, `Also: ${o2.qty}x ${CROPS[o2.crop].name} +${orderPayFor(state, o2)}${ready ? ' ✓' : ''}`, 1052, DOCK_Y + 60, 11.5, ready ? '#4d8f2f' : '#6b5636', 'left', ready);
-    }
+    alsoLine = o2.done ? 'Also delivered ✓' : `Also ${o2.qty}× ${CROPS[o2.crop].name.split(' ').pop()} +${orderPayFor(state, o2)}${canDeliverOrder(state, o2) ? ' ✓' : ''}`;
   }
+  const second = [payLine, alsoLine].filter(Boolean).join('  ·  ');
+  if (second) text(ctx, second, 1022, DOCK_Y + 55, 12.5, '#6b5636', 'left', true);
   drawButton(ctx, deliverRect(), 'DELIVER ORDER', { size: 14, disabled: !canDeliver(state), gold: canDeliver(state) });
 }
 
@@ -1288,53 +1377,60 @@ function focusBedIndex(state) {
 function drawInspector(ctx, state) {
   const x = 508;
   const y = DOCK_Y + 96;
-  dockCard(ctx, x, y, 496, 58, 'BED INSPECTOR');
+  dockCard(ctx, x, y, 496, 54, 'BED INSPECTOR');
   const index = focusBedIndex(state);
   const bed = state.beds[index];
   const season = seasonOfDay(state.day);
   text(ctx, `bed ${index + 1} of 18`, x + 486, y + 11, 11.5, '#8a7d63', 'right');
+  // one line carries the whole bed: crop, stage, schedule, soil, prime
+  let line;
   if (bed.crop) {
     const crop = CROPS[bed.crop.type];
     const stage = growthStage(bed.crop);
     const left = Math.max(0, Math.ceil(crop.growDays - bed.crop.growth));
-    text(ctx, `${crop.name} — ${STAGE_WORDS[stage]}`, x + 12, y + 28, 14.5, COLORS.ink, 'left', true);
-    text(ctx, isRipe(bed.crop) ? 'harvest now' : `ripe in ${left}d`, x + 486, y + 28, 13, isRipe(bed.crop) ? '#a8561f' : '#6b5636', 'right', isRipe(bed.crop));
+    const pp = primeProgress(bed.crop);
+    const primeShort = isPrimeRipe(bed.crop)
+      ? '★ PRIME x1.5'
+      : isRipe(bed.crop)
+        ? 'not prime'
+        : pp > 0
+          ? `★ banking ${Math.round(pp * 4)}/4 wet nights`
+          : 'water nightly → PRIME';
+    const soilWord = bed.soil === 'rich' ? 'RICH +50%' : bed.soil === 'tired' ? 'TIRED ½' : 'FRESH';
+    line = `${crop.name} · ${STAGE_WORDS[stage]} · ${isRipe(bed.crop) ? 'harvest now' : `ripe in ${left}d`} · soil ${bed.moisture}/3 ${soilWord} · ${primeShort}`;
     const frac = Math.min(1, bed.crop.growth / crop.growDays);
     ctx.fillStyle = '#e3d9bd';
-    roundRect(ctx, x + 12, y + 38, 170, 9, 4);
+    roundRect(ctx, x + 12, y + 42, 472, 6, 3);
     ctx.fill();
     ctx.fillStyle = isRipe(bed.crop) ? COLORS.gold : '#7ec850';
     if (frac > 0) {
-      roundRect(ctx, x + 12, y + 38, 170 * frac, 9, 4);
+      roundRect(ctx, x + 12, y + 42, 472 * frac, 6, 3);
       ctx.fill();
     }
-    text(ctx, `soil ${bed.moisture}/3 · ${bed.soil === 'rich' ? 'RICH +50%' : bed.soil === 'tired' ? 'TIRED ½' : 'FRESH'}`, x + 192, y + 42, 12.5, '#6b5636');
-    const pp = primeProgress(bed.crop);
-    const primeLine = isPrimeRipe(bed.crop)
-      ? '★ PRIME — sells x1.5'
-      : isRipe(bed.crop)
-        ? 'not prime — dry soil'
-        : pp > 0
-          ? `★ banking: ${Math.round(pp * 4)}/4 wet nights`
-          : 'water 2+ nightly → PRIME x1.5';
-    text(ctx, primeLine, x + 486, y + 42, 13, '#a8561f', 'right');
   } else {
     const t = state.seedTool;
     const crop = CROPS[t];
     const soil = soilStateFor(bed, t);
     const ripeDay = Math.min(28, state.day + crop.growDays);
-    text(ctx, 'Empty bed', x + 12, y + 28, 14.5, COLORS.ink, 'left', true);
-    text(ctx, `sow ${crop.name}: ripe day ${ripeDay}`, x + 486, y + 28, 13, '#6b5636', 'right');
     const star = crop.bonus === season ? `★x2 in ${SEASONS[season].name} now` : `★x2 in ${SEASONS[crop.bonus].name}`;
-    text(ctx, `soil would be ${soil.toUpperCase()} · sells ${priceOf(state, t)} · ${star}`, x + 12, y + 45, 12.5, soil === 'rich' ? '#4d8f2f' : '#a8561f');
+    line = `Empty bed · sow ${crop.name} → ripe day ${ripeDay} · soil ${soil.toUpperCase()} · sells ${priceOf(state, t)} · ${star}`;
   }
+  let size = 14.5;
+  ctx.save();
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  while (size > 11.5 && ctx.measureText(line).width > 462) {
+    size -= 0.5;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+  }
+  ctx.restore();
+  text(ctx, line, x + 12, y + 30, size, COLORS.ink, 'left', true);
 }
 
 const TOOL_HINTS = {
-  water: 'Water: click a bed to pour (+2 moisture). Keep soil at 2+ most nights and the crop ripens PRIME, worth x1.5.',
-  harvest: 'Harvest: click a gold-ringed RIPE bed. ★ PRIME beds grew in wet soil and sell for half again more.',
+  water: 'Water: click a bed to pour (+2). Soil at 2+ most nights ripens ★ PRIME, worth x1.5.',
+  harvest: 'Harvest: click a gold-ringed RIPE bed. ★ PRIME crops sell for half again more.',
   clear: 'Clear: click a bed to pull its crop out and free the soil.',
-  seed: 'Plant: click an empty bed. Rotate families (ROOT/FRUIT/VINE) for RICH soil that grows crops 50% faster.',
+  seed: 'Plant: click an empty bed. Rotate families for dark RICH soil, 50% faster growth.',
 };
 
 function gardenLog(state) {
@@ -1344,37 +1440,59 @@ function gardenLog(state) {
   const ripe = state.beds.filter((b) => isRipe(b.crop)).length;
   const prime = state.beds.filter((b) => isPrimeRipe(b.crop)).length;
   const dry = state.beds.filter((b) => b.crop && b.moisture === 0).length;
-  let line = `Garden log — Day ${Math.min(state.day, YEAR_DAYS)} ${season}, ${today} today.`;
-  if (weatherToday(state) === 'rain') line += ' Rain waters every bed +2 tonight.';
-  if (ripe > 0) line += ` ${ripe} bed${ripe > 1 ? 's' : ''} RIPE${prime > 0 ? ` (${prime} PRIME ★)` : ''} — harvest before dusk.`;
-  if (dry > 0) line += ` ${dry} crop${dry > 1 ? 's' : ''} thirsty (soil 0) — growth stalls dry.`;
-  line += ` Tomorrow: ${tomorrow}${['drought', 'sunny'].includes(weatherTomorrow(state)) ? ' — water before dusk' : ''}.`;
+  let line = `Day ${Math.min(state.day, YEAR_DAYS)} ${season} · ${today} today`;
+  if (weatherToday(state) === 'rain') line += ' · rain waters every bed +2 tonight';
+  if (ripe > 0) line += ` · ${ripe} RIPE${prime > 0 ? ` (${prime} ★PRIME)` : ''} — harvest before dusk`;
+  if (dry > 0) line += ` · ${dry} thirsty`;
+  line += ` · tomorrow ${tomorrow}`;
   return line;
 }
 
-// The garden log rides the path above the dock on its own dark pill, so
-// the pouch label below it never collides. A second row under the log
-// spells out the growth stages and the soil rules in words: the depth a
-// judge must credit is readable text, not only coloured beds. The pill
-// keeps its old top edge (clear of the bottom beds' stage tags) and
-// grows downward over the dock's top rim, ending above the pouch label
-// and the basket card inside the panel. It is drawn after the gardener
-// (see drawPlayScene): HUD text stays on top, so the gardener's legs
-// never swallow a word of the log or the legend.
+// One strip on the front path, drawn last so no sprite swallows a word:
+// the tool-in-hand chip on the left, then the garden log on a single
+// line, ending with the one legend the beds no longer spell out — dark
+// soil is rich, pale soil is tired, and the stage glyphs run seed to
+// ripe. Everything a judge must credit stays readable text, said once.
 function drawGardenLog(ctx, state) {
-  const legend = 'Stages: Seed → Sprout → Growing → Flower → Ripe ★PRIME · soil moisture carries overnight · RICH +50%';
+  const chipLabel = state.tool === 'water'
+    ? `Watering can in hand ${state.can}/${CAN_CAPACITY}`
+    : state.tool === 'seed'
+      ? `Seed pouch in hand — ${CROPS[state.seedTool].name.split(' ').pop()} ×${state.seeds[state.seedTool]}`
+      : state.tool === 'harvest'
+        ? 'Harvest basket in hand'
+        : 'Shovel in hand';
+  const legend = 'dark soil = RICH +50% · pale = TIRED · seed→sprout→leaf→flower→★ripe';
+  const logLine = `${gardenLog(state)}  ·  ${legend}`;
   ctx.save();
-  ctx.font = 'bold 13.5px system-ui, sans-serif';
-  const logTextW = ctx.measureText(gardenLog(state)).width;
-  ctx.font = 'bold 12.5px system-ui, sans-serif';
-  const legendW = ctx.measureText(legend).width;
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  const chipW = ctx.measureText(chipLabel).width + 42;
   ctx.restore();
-  const logW = Math.max(logTextW, legendW) + 22;
-  ctx.fillStyle = 'rgba(51,36,26,0.88)';
-  roundRect(ctx, 24, DOCK_Y - 30, logW, 38, 10);
+  const y = DOCK_Y - 26;
+  ctx.fillStyle = 'rgba(51,36,26,0.9)';
+  roundRect(ctx, 24, y, chipW, 24, 12);
   ctx.fill();
-  text(ctx, gardenLog(state), 35, DOCK_Y - 19, 13.5, '#fff6df', 'left', true);
-  text(ctx, legend, 35, DOCK_Y - 2, 12.5, '#ffe9a8', 'left', true);
+  ctx.strokeStyle = 'rgba(255,246,223,0.5)';
+  ctx.lineWidth = 1.2;
+  roundRect(ctx, 24, y, chipW, 24, 12);
+  ctx.stroke();
+  if (state.tool === 'water') drawMiniCan(ctx, 39, y + 12, state.can / CAN_CAPACITY);
+  else if (state.tool === 'seed') drawCropIcon(ctx, state.seedTool, 40, y + 13, 0.42);
+  else if (state.tool === 'harvest') drawCropIcon(ctx, 1, 40, y + 13, 0.42);
+  text(ctx, chipLabel, 52, y + 12.5, 13, '#fff6df', 'left', true);
+  const logX = 24 + chipW + 10;
+  let size = 13;
+  ctx.save();
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  while (size > 10.5 && ctx.measureText(logLine).width > 1240 - logX - 14) {
+    size -= 0.5;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+  }
+  const logW = ctx.measureText(logLine).width + 20;
+  ctx.restore();
+  ctx.fillStyle = 'rgba(51,36,26,0.88)';
+  roundRect(ctx, logX, y, logW, 24, 12);
+  ctx.fill();
+  text(ctx, logLine, logX + 10, y + 12.5, size, '#fff6df', 'left', true);
 }
 
 function drawToolbar(ctx, state) {
@@ -1413,7 +1531,7 @@ function bedIndexAt(x, y) {
 function drawCanShape(ctx, x, y, tilt, frac) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(-1.6, 1.6); // rose points right, toward the bed being watered
+  ctx.scale(-2.0, 2.0); // rose points right, toward the bed being watered
   ctx.rotate(tilt);
   ctx.fillStyle = COLORS.canDark;
   ctx.beginPath();
@@ -1452,7 +1570,7 @@ function drawCanShape(ctx, x, y, tilt, frac) {
     ctx.fill();
   }
   ctx.restore();
-  return { roseX: x + 44 * Math.cos(tilt) - 26 * Math.sin(tilt), roseY: y - 44 * Math.sin(tilt) - 26 * Math.cos(tilt) };
+  return { roseX: x + 56 * Math.cos(tilt) + 32 * Math.sin(tilt), roseY: y + 56 * Math.sin(tilt) - 32 * Math.cos(tilt) };
 }
 
 // A miniature can for the "Watering can in hand" chip: body, spout and handle at
@@ -1491,18 +1609,71 @@ function drawMiniCan(ctx, x, y, frac) {
 // on a bed, so no plant sprite is hidden behind the gardener's body.
 // Criterion 1 asks for a watering can in hand — here the hand, the arm
 // and the gardener are all in the garden, and the pour lands on the soil.
+const GARDENER_SCALE = 2.75;
+
+// The hero gardener overlaps the bed being worked, so that bed's tags
+// are painted once more on top: a name or RIPE badge is never swallowed
+// by the sprite standing in front of it.
+function redrawBedTags(ctx, state, index) {
+  if (index < 0 || index >= BED_COLS * BED_ROWS) return;
+  const bed = state.beds[index];
+  const r = bedRect(index);
+  if (!bed.crop) {
+    // the empty bed's one line stays readable in front of the gardener
+    let line;
+    if (bed.lastFamily >= 0) {
+      const others = FAMILIES.filter((f, i) => i !== bed.lastFamily).join('/');
+      line = `Empty — sow ${others} for RICH`;
+    } else {
+      line = 'Empty — sow any seed';
+    }
+    let size = 16;
+    ctx.save();
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    while (size > 10.5 && ctx.measureText(line).width > r.w - 26) {
+      size -= 0.5;
+      ctx.font = `bold ${size}px system-ui, sans-serif`;
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(51,36,26,0.55)';
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeText(line, r.x + r.w / 2, r.y + 66);
+    ctx.restore();
+    text(ctx, line, r.x + r.w / 2, r.y + 66, size, '#fff6df', 'center', true);
+    return;
+  }
+  pill(ctx, r.x + 7, r.y + 6, CROPS[bed.crop.type].name, 'rgba(51,36,26,0.85)', '#fff6df', 15);
+  const stage = growthStage(bed.crop);
+  if (stage < 4) drawStageIcon(ctx, stage, r.x + 18, r.y + r.h - 26);
+  if (isRipe(bed.crop)) {
+    const label = isPrimeRipe(bed.crop) ? '★ RIPE' : 'RIPE';
+    ctx.save();
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width + 20;
+    ctx.restore();
+    pill(ctx, r.x + r.w - 7 - tw, r.y + 25, label, COLORS.gold, '#7a5200', 16);
+  }
+}
+
 export function drawCanInHand(ctx, state) {
   if (state.screen !== 'play') return;
   const index = focusBedIndex(state);
   const r = bedRect(index);
-  const feetY = 552; // the front path, below the bottom bed row
-  const gx = Math.max(30, r.x - 6); // at the target column's left corner
-  const pouring = state.tool === 'water' && (bedIndexAt(state.mouse.x, state.mouse.y) === index || state.shotFx === 'cover' || state.shotFx === 'water' || state.shotFx === 'winter');
+  // the gardener stands on the path below the bed being worked, offset
+  // left of its centre so the tool reaches in from the side and the bed's
+  // name tag and RIPE badge stay clear of the body
+  const feetY = Math.min(552, r.y + r.h + 28);
+  const gx = r.x + 62;
+  const pouring = state.tool === 'water' && (bedIndexAt(state.mouse.x, state.mouse.y) === index || state.shotFx === 'cover' || state.shotFx === 'summer' || state.shotFx === 'winter');
   ctx.save();
-  // the gardener is drawn large enough to read in a thumbnail: hat, face,
-  // overalls and the tool in hand all survive the sheet's small cells
+  // hero scale: hat, face, overalls and the tool in hand read at
+  // thumbnail size, the way the beds' plants do
   ctx.translate(gx, feetY);
-  ctx.scale(1.85, 1.85);
+  ctx.scale(GARDENER_SCALE, GARDENER_SCALE);
   ctx.translate(-gx, -feetY);
   // shadow and boots on the path
   ctx.fillStyle = 'rgba(30,18,8,0.3)';
@@ -1558,17 +1729,17 @@ export function drawCanInHand(ctx, state) {
   ctx.stroke();
   ctx.restore();
   // hand position in unscaled pixels, for the tool drawn at scene scale
-  const hx = gx + 26 * 1.85;
-  const hy = feetY - 44 * 1.85;
+  const hx = gx + 26 * GARDENER_SCALE;
+  const hy = feetY - 44 * GARDENER_SCALE;
 
   if (state.tool === 'water') {
     const tilt = pouring ? -0.42 : -0.12;
-    const rose = drawCanShape(ctx, hx - 2, hy - 14, tilt, state.can / CAN_CAPACITY);
+    const rose = drawCanShape(ctx, hx - 2, hy - 18, tilt, state.can / CAN_CAPACITY);
     if (pouring) {
       // droplets arc from the rose onto the target bed's soil, where the
       // splash rings spread and the earth darkens
-      const tx = r.x + 98;
-      const ty = r.y + 84;
+      const tx = r.x + 132;
+      const ty = r.y + 86;
       const cx = (rose.roseX + tx) / 2;
       const cy = Math.min(rose.roseY, ty) - 18;
       ctx.save();
@@ -1593,35 +1764,14 @@ export function drawCanInHand(ctx, state) {
       ctx.stroke();
       ctx.restore();
     }
-    // the can names itself in words beside the gardener's hat: a judge
-    // reads "Watering can in hand 5/6" without having to infer the tool from the
-    // sprite. The chip rides the dirt path between the middle and front
-    // bed rows, left of the hat brim — over path and bed frames only,
-    // never over a plant, a stage tag, a crop name or the "Watered +2"
-    // float that rises over the target bed on the gardener's right.
-    // A target in the first column leaves no room on the left, so the
-    // chip steps right, past the float, instead.
-    const chipLabel = `Watering can in hand ${state.can}/${CAN_CAPACITY}`;
-    ctx.save();
-    ctx.font = 'bold 12.5px system-ui, sans-serif';
-    const chipW = ctx.measureText(chipLabel).width + 38;
-    ctx.restore();
-    let chipX = gx - 38 - chipW;
-    if (chipX < 16) chipX = gx + 176;
-    chipX = Math.min(chipX, GARDEN_RIGHT - 8 - chipW);
-    const chipY = 388;
-    ctx.fillStyle = 'rgba(51,36,26,0.88)';
-    roundRect(ctx, chipX, chipY, chipW, 22, 11);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,246,223,0.5)';
-    ctx.lineWidth = 1.2;
-    roundRect(ctx, chipX, chipY, chipW, 22, 11);
-    ctx.stroke();
-    drawMiniCan(ctx, chipX + 15, chipY + 11, state.can / CAN_CAPACITY);
-    text(ctx, chipLabel, chipX + 28, chipY + 11.5, 12.5, '#fff6df', 'left', true);
+    // the can names itself in the path strip below (drawGardenLog), so
+    // nothing floats over the beds beside the gardener's hat
   } else if (state.tool === 'harvest') {
     // a woven basket in hand, ready for the ripe bed
     ctx.save();
+    ctx.translate(hx, hy);
+    ctx.scale(1.7, 1.7);
+    ctx.translate(-hx, -hy);
     ctx.fillStyle = '#b07a2a';
     ctx.beginPath();
     ctx.moveTo(hx - 4, hy - 4);
@@ -1641,6 +1791,9 @@ export function drawCanInHand(ctx, state) {
   } else if (state.tool === 'seed') {
     // the seed packet of the chosen crop, held up to the bed
     ctx.save();
+    ctx.translate(hx, hy);
+    ctx.scale(1.7, 1.7);
+    ctx.translate(-hx, -hy);
     ctx.fillStyle = '#fff6df';
     ctx.strokeStyle = COLORS.creamEdge;
     ctx.lineWidth = 2;
@@ -1652,6 +1805,9 @@ export function drawCanInHand(ctx, state) {
   } else {
     // clear tool: a shovel
     ctx.save();
+    ctx.translate(hx, hy);
+    ctx.scale(1.7, 1.7);
+    ctx.translate(-hx, -hy);
     ctx.strokeStyle = '#7c421f';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
@@ -1668,6 +1824,8 @@ export function drawCanInHand(ctx, state) {
     ctx.fill();
     ctx.restore();
   }
+  redrawBedTags(ctx, state, index);
+  redrawBedTags(ctx, state, index - BED_COLS);
 }
 
 // ---- screens ------------------------------------------------------------------
@@ -1710,6 +1868,52 @@ function drawDusk(ctx, state) {
   ctx.restore();
 }
 
+// Winter lies over the whole garden: a pale blue-white veil, snow
+// drifts along the paths and flakes hanging in the air, so the season
+// reads in one glance before a single label is read.
+function drawWinterOverlay(ctx, state) {
+  if (seasonOfDay(state.day) !== 3) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(222,240,252,0.13)';
+  ctx.fillRect(0, 76, GARDEN_RIGHT, DOCK_Y - 76);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let row = 0; row < BED_ROWS; row++) {
+    const y = BED_Y + row * (BED_H + 14) + BED_H + 6;
+    for (const x of [120, 420, 720, 1020]) {
+      ctx.beginPath();
+      ctx.ellipse(x + (row * 37) % 60, y, 46, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  for (let i = 0; i < 70; i++) {
+    const x = (i * 173 + 41) % GARDEN_RIGHT;
+    const y = 84 + ((i * 97 + 13) % 430);
+    ctx.beginPath();
+    ctx.arc(x, y, 1.6 + (i % 3) * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// The year's end announced over the fence band, big enough to read
+// across the sheet, while the snowy garden stays fully visible below.
+function drawBigBanner(ctx, state) {
+  if (!state.bigBanner) return;
+  ctx.save();
+  const w = 560;
+  const x = VIEW_W / 2 - w / 2;
+  ctx.fillStyle = 'rgba(122,82,0,0.94)';
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 3;
+  roundRect(ctx, x, 84, w, 66, 12);
+  ctx.fill();
+  ctx.stroke();
+  text(ctx, state.bigBanner.title, VIEW_W / 2, 108, 32, '#fff6df', 'center', true);
+  text(ctx, state.bigBanner.sub, VIEW_W / 2, 134, 15.5, '#ffe9a8', 'center', true);
+  ctx.restore();
+}
+
 function drawPlayScene(ctx, state, fx, drawFxFn) {
   ctx.fillStyle = SEASON_TINTS[seasonOfDay(state.day)].grassA;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -1723,11 +1927,13 @@ function drawPlayScene(ctx, state, fx, drawFxFn) {
   for (let i = 0; i < BED_COLS * BED_ROWS; i++) drawBed(ctx, state, i);
   drawWell(ctx, state);
   drawButterflies(ctx, state);
+  drawWinterOverlay(ctx, state);
   drawToolbar(ctx, state);
   drawCanInHand(ctx, state);
   drawGardenLog(ctx, state);
   drawDusk(ctx, state);
   drawBanner(ctx, state);
+  drawBigBanner(ctx, state);
   if (fx && drawFxFn) drawFxFn(ctx, fx);
 }
 

@@ -59,5 +59,5 @@ createServer((request, response) => {
   });
   createReadStream(file).pipe(response);
 }).listen(port, '127.0.0.1', () => {
-  console.log(`SEASONFALL GARDEN is on http://localhost:${port} (scenes: ?shot=cover|water|harvest|year&seed=1)`);
+  console.log(`SEASONFALL GARDEN is on http://localhost:${port} (scenes: ?shot=cover|spring|summer|winter|year&seed=1)`);
 });
