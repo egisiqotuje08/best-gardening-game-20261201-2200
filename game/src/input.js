@@ -4,11 +4,11 @@
 // found, harvesting a prime crop bursts gold. Hit-tests use the rectangles
 // render.js exports, so a button is clickable exactly where it is drawn.
 
-import { BED_COLS, CROPS, bedRect } from './config.js';
+import { BED_COLS, CROPS, SHOP_ITEMS, bedRect } from './config.js';
 import { clearBed, endDay, harvestBed, plantBed, refillCan, waterBed } from './garden.js';
-import { buySeed, deliverOrder, sellBasket } from './economy.js';
+import { buySeed, buyShopItem, deliverOrder, sellBasket } from './economy.js';
 import { addFloat, spawnDroplets, spawnPetalBurst, spawnPrimeSparkles, spawnSoilPuff, spawnSparkles, spawnSplashRing } from './fx.js';
-import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, startButtonRect, toolbarButtons } from './render.js';
+import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, shopBuyRect, startButtonRect, toolbarButtons } from './render.js';
 import { ensureAudio, sfxClick, sfxCoin, sfxDay, sfxError, sfxHarvest, sfxOrder, sfxPlant, sfxPrime, sfxRefill, sfxSeason, sfxWater } from './audio.js';
 
 function inside(r, x, y) {
@@ -156,6 +156,34 @@ export function handleClick(state, fx, x, y, hooks) {
       sfxClick();
       return;
     }
+  }
+  // garden shop: each BUY button buys its item on the spot
+  for (let i = 0; i < SHOP_ITEMS.length; i++) {
+    if (!inside(shopBuyRect(i), x, y)) continue;
+    const item = SHOP_ITEMS[i];
+    const res = buyShopItem(state, item.id);
+    const bx = shopBuyRect(i).x + 29;
+    const by = shopBuyRect(i).y - 10;
+    if (res.ok) {
+      if (item.id === 'compost') {
+        const c = bedCenter(res.bedIndex);
+        spawnSoilPuff(fx, c.x, c.y + 14);
+        addFloat(fx, c.x, bedRect(res.bedIndex).y - 20, `Compost ×${res.compost} — soil ${res.soil.toUpperCase()}`, '#ffe9a8', 17);
+      } else if (item.id === 'bigCan') {
+        addFloat(fx, bx, by, `Big Can — holds ${res.capacity}`, '#bde8ff');
+      } else {
+        addFloat(fx, bx, by, 'Beehive OWNED — bees at work', '#ffec9e', 17);
+        spawnSparkles(fx, 1095, 130, 12);
+      }
+      sfxCoin();
+    } else if (res.why === 'owned') {
+      addFloat(fx, bx, by, 'Already owned', '#d9f2c2');
+      sfxClick();
+    } else {
+      addFloat(fx, bx, by, 'Not enough coins', '#ffd9a8');
+      sfxError();
+    }
+    return;
   }
   if (inside(sellRect(), x, y)) {
     doSell(state, fx);

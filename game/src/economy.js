@@ -4,9 +4,9 @@
 // here: sell now at today's price, or hold the basket for a star season
 // that may never come before the year ends.
 
-import { CROPS, GRADE_STEPS, ORDER_BONUS_RATE } from './config.js';
-import { seasonOfDay } from './garden.js';
-import { primePriceOf } from './soil.js';
+import { CROPS, GRADE_STEPS, ORDER_BONUS_RATE, SHOP_ITEMS } from './config.js';
+import { canCapacity, seasonOfDay, selectedBedIndex } from './garden.js';
+import { compostSoil, primePriceOf } from './soil.js';
 
 export function priceOf(state, type) {
   const crop = CROPS[type];
@@ -52,6 +52,38 @@ export function buySeed(state, type) {
   state.coins -= cost;
   state.seeds[type]++;
   return { ok: true };
+}
+
+// The garden shop: one purchase per click, paid in coins. Compost is
+// repeatable and lands on the selected bed at once; the Big Can and the
+// Beehive are bought once and stay owned for the year.
+export function buyShopItem(state, id) {
+  const item = SHOP_ITEMS.find((s) => s.id === id);
+  if (!item) return { ok: false, why: 'no-item' };
+  if (id === 'bigCan' && state.shop.bigCan) return { ok: false, why: 'owned' };
+  if (id === 'beehive' && state.shop.beehive) return { ok: false, why: 'owned' };
+  if (state.coins < item.cost) return { ok: false, why: 'no-coins' };
+  state.coins -= item.cost;
+  if (id === 'compost') {
+    const bedIndex = selectedBedIndex(state);
+    const soil = compostSoil(state.beds[bedIndex]);
+    state.shop.compost++;
+    state.lastBed = bedIndex;
+    return { ok: true, id, bedIndex, soil, compost: state.shop.compost };
+  }
+  if (id === 'bigCan') {
+    state.shop.bigCan = true;
+    state.can = canCapacity(state); // the new can arrives full
+    return { ok: true, id, capacity: state.can };
+  }
+  state.shop.beehive = true;
+  return { ok: true, id };
+}
+
+export function shopOwned(state, id) {
+  if (id === 'bigCan') return state.shop.bigCan;
+  if (id === 'beehive') return state.shop.beehive;
+  return false;
 }
 
 export function sellBasket(state) {

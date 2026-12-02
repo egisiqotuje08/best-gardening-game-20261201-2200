@@ -11,7 +11,11 @@ Harvest Pumpkin — each pays off on its own schedule and sells for double
 in its star season. Rotate crop families and the soil grows RICH, half
 again as fast; repeat a family and the bed tires. Water and rain soak the
 soil and carry to tomorrow, and a crop kept properly wet ripens PRIME,
-worth half again more. The bed inspector spells out growth, moisture,
+worth half again more. Coins buy lasting upgrades in the garden shop —
+compost that lifts a bed's soil, a Big Can that holds nine pours, and a
+beehive whose bees pollinate nearby flowers so they ripen prime sooner —
+while the two top-right beds stand under a glasshouse that ignores the
+winter slowdown. The bed inspector spells out growth, moisture,
 soil and prime progress for the bed under your cursor, the garden log
 narrates the day, and a goal bar tracks the year's earnings toward grade
 S. Fill the daily market orders — a main order and a smaller second
@@ -39,9 +43,10 @@ changes with them — blossom flecks, summer sun-glow, fallen autumn leaves,
 snow resting on the winter beds. Radish ripens in 2 days and doubles in
 Spring; tomato (4 days) and melon (5 days) double in Summer; pumpkin
 (6 days) doubles in Autumn. The watering can holds six pours and refills
-free. Weather — sun, cloud, rain, drought, frost — lands on the soil each
-night, and tomorrow's forecast is always on screen, so every watering
-decision is a small wager on the night ahead.
+free; the shop's Big Can (40 coins) raises it to nine for the year.
+Weather — sun, cloud, rain, drought, frost — lands on the soil each
+night, and the forecast for tomorrow and the day after is always on
+screen, so every watering decision is a small wager on the nights ahead.
 
 Two systems reward planning. Soil rotation: radish is a ROOT, tomato a
 FRUIT, melon and pumpkin VINEs — plant a different family than the bed
@@ -50,13 +55,21 @@ the family and it turns TIRED (half speed). Prime harvests: a crop that
 spends nearly every night in soil at moisture 2 or more ripens PRIME and
 sells for x1.5, gold-tagged on the bed and counted in the basket.
 
+The garden shop turns earnings into depth. Compost (25 coins) lifts the
+selected bed one soil level — tired to fresh, fresh to rich, or a rich
+next planting on an empty bed. The Beehive (60) sends bees to flowering
+crops within one cell of the hive; a pollinated crop needs one fewer wet
+night to ripen prime. And the glasshouse over the two top-right beds
+keeps summer crops at full pace through winter, when open beds grow at
+half speed.
+
 ## Structure
 
 - `game/src/config.js` — crops, families, seasons, weather, geometry, palette
 - `game/src/random.js` — seeded generator for weather and orders
-- `game/src/soil.js` — crop families, rotation, prime quality
-- `game/src/garden.js` — beds, moisture, growth, the night
-- `game/src/economy.js` — prices, prime prices, seed buying, basket, market orders, grades
+- `game/src/soil.js` — crop families, rotation, compost, prime quality and pollination
+- `game/src/garden.js` — beds, moisture, growth, glasshouse pace, the night
+- `game/src/economy.js` — prices, prime prices, seed and garden-shop buying, basket, market orders, grades
 - `game/src/input.js` — mouse and keyboard become garden actions
 - `game/src/fx.js` — pour arcs, splash rings, sparkles, floating labels
 - `game/src/render.js` — calendar, beds, plants, panels, toolbar, can in hand
@@ -71,7 +84,8 @@ sells for x1.5, gold-tagged on the bed and counted in the basket.
 
 Grades at year end: S at 1600 coins earned, A at 1100, B at 650, C at 300.
 A scripted gardener playing the same rules — rotating families, watering
-deep for prime, planting ahead of each star season — earns 3232–3577 in a
-year across seeds 1–5 (101 crops harvested, 70 of them prime, on seed 1),
-so the S grade is a fair target for a careful player who waters against
-the forecast instead of by habit.
+deep for prime, planting ahead of each star season, and buying the Big
+Can and Beehive when the purse allows — earns 3443–4086 in a year across
+seeds 1–5 (101 crops harvested, 75 of them prime, on seed 1), so the S
+grade is a fair target for a careful player who waters against the
+forecast instead of by habit.

@@ -14,9 +14,24 @@ export function familyOf(type) {
 
 // The soil a bed offers a crop planted today: 'rich' when the family
 // rotates, 'tired' when it repeats, 'fresh' when the bed has fed nothing.
+// A composted empty bed offers rich soil whatever family is sown.
 export function soilStateFor(bed, type) {
+  if (bed.composted) return 'rich';
   if (bed.lastFamily < 0) return 'fresh';
   return familyOf(type) !== bed.lastFamily ? 'rich' : 'tired';
+}
+
+// Compost lifts a bed one soil level: tired soil recovers to fresh, fresh
+// soil turns rich, and an empty bed banks the compost for its next
+// planting. Returns the soil the bed offers now.
+export function compostSoil(bed) {
+  if (!bed.crop) {
+    bed.composted = true;
+    return 'rich';
+  }
+  if (bed.soil === 'tired') bed.soil = 'fresh';
+  else if (bed.soil === 'fresh') bed.soil = 'rich';
+  return bed.soil;
 }
 
 export function soilGrowthFactor(soil) {
@@ -26,9 +41,10 @@ export function soilGrowthFactor(soil) {
 }
 
 // One night of growth for a crop standing in wet soil: the season sets the
-// pace (winter halves everything but radishes), the soil bends it.
-export function growthStepFor(bed, season) {
-  const base = season === 3 && bed.crop.type !== 0 ? 0.5 : 1;
+// pace (winter halves everything but radishes), the soil bends it. Under
+// glass the winter halving never lands: glasshouse beds grow at full pace.
+export function growthStepFor(bed, season, glasshouse = false) {
+  const base = season === 3 && bed.crop.type !== 0 && !glasshouse ? 0.5 : 1;
   return base * soilGrowthFactor(bed.soil);
 }
 
@@ -39,13 +55,19 @@ export function noteWetNight(crop, moisture) {
 }
 
 // Prime needs nearly every night wet: all but one of the crop's nights.
+// A pollinated crop (bees visited its flowers) needs one night fewer.
 export function primeNightsNeeded(type) {
   return Math.max(1, CROPS[type].growDays - 1);
 }
 
+export function effectivePrimeNights(crop) {
+  if (!crop) return 1;
+  return Math.max(1, primeNightsNeeded(crop.type) - (crop.pollinated ? 1 : 0));
+}
+
 export function isPrime(crop) {
   if (!crop) return false;
-  return crop.wetNights >= primeNightsNeeded(crop.type);
+  return crop.wetNights >= effectivePrimeNights(crop);
 }
 
 export function primePriceOf(price) {
@@ -56,7 +78,7 @@ export function primePriceOf(price) {
 // the player can see one more wet night is worth real coins.
 export function primeProgress(crop) {
   if (!crop) return 0;
-  return Math.min(1, crop.wetNights / primeNightsNeeded(crop.type));
+  return Math.min(1, crop.wetNights / effectivePrimeNights(crop));
 }
 
 export function soilBadgeText(soil) {

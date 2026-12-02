@@ -8,10 +8,10 @@
 // so the depth is on screen and not only in the source. Layout rectangles
 // are exported so input.js hit-tests the same pixels the player sees.
 
-import { BED_COLS, BED_H, BED_ROWS, BED_Y, CAN_CAPACITY, COLORS, CROPS, DAYS_PER_SEASON, FAMILIES, GARDEN_RIGHT, GOAL_EARNED, SEASONS, SEASON_TINTS, VIEW_H, VIEW_W, WEATHER, YEAR_DAYS, bedRect } from './config.js';
-import { growthStage, isPrimeRipe, isRipe, seasonOfDay, weatherToday, weatherTomorrow } from './garden.js';
-import { basketCount, basketValue, canDeliver, canDeliverOrder, gradeOf, isStarSeason, orderBonusFor, orderPayFor, priceOf } from './economy.js';
-import { primeProgress, soilStateFor } from './soil.js';
+import { BED_COLS, BED_H, BED_ROWS, BED_Y, COLORS, CROPS, DAYS_PER_SEASON, FAMILIES, GARDEN_RIGHT, GLASSHOUSE_BEDS, GOAL_EARNED, SEASONS, SEASON_TINTS, SHOP_ITEMS, VIEW_H, VIEW_W, WEATHER, YEAR_DAYS, bedRect, isGlasshouseBed, isPollinationBed } from './config.js';
+import { canCapacity, growthStage, isPrimeRipe, isRipe, seasonOfDay, weatherDayAfter, weatherToday, weatherTomorrow } from './garden.js';
+import { basketCount, basketValue, canDeliver, canDeliverOrder, gradeOf, isStarSeason, orderBonusFor, orderPayFor, priceOf, shopOwned } from './economy.js';
+import { effectivePrimeNights, primeProgress, soilStateFor } from './soil.js';
 
 // ---- shared layout -------------------------------------------------------
 // The garden owns the full width; every panel lives in the bottom dock so
@@ -43,17 +43,31 @@ export function deliverRect() {
 export function toolbarButtons() {
   const y = DOCK_Y + 100;
   const h = 50;
+  // CLEAR shrinks to a small tool button so the garden shop strip can
+  // sit beside the tools: coins visibly turning into garden upgrades.
   const buttons = [
-    { id: 'refill', x: 28, y, w: 128, h },
-    { id: 'water', x: 164, y, w: 104, h },
-    { id: 'harvest', x: 276, y, w: 112, h },
-    { id: 'clear', x: 396, y, w: 96, h },
+    { id: 'refill', x: 28, y, w: 110, h },
+    { id: 'water', x: 144, y, w: 100, h },
+    { id: 'harvest', x: 250, y, w: 104, h },
+    { id: 'clear', x: 360, y, w: 58, h },
   ];
   for (let i = 0; i < 4; i++) {
     buttons.push({ id: `seed${i}`, x: 28 + i * 148, y: DOCK_Y + 34, w: 142, h: 56 });
   }
   buttons.push({ id: 'endday', x: 1020, y, w: 232, h: 50 });
   return buttons;
+}
+
+// The garden shop strip: one card, three items, each with its own BUY
+// button (or OWNED once bought). Rectangles are exported so input
+// hit-tests exactly what is drawn.
+export function shopCardRect() {
+  return { x: 424, y: DOCK_Y + 100, w: 196, h: 50 };
+}
+
+export function shopBuyRect(i) {
+  const card = shopCardRect();
+  return { x: card.x + 5 + i * 64, y: card.y + 29, w: 58, h: 18 };
 }
 
 export function startButtonRect() {
@@ -651,6 +665,9 @@ function drawBed(ctx, state, index) {
     } else {
       text(ctx, 'click with a seed to plant', r.x + r.w / 2, r.y + 64, 11.5, 'rgba(255,246,223,0.8)', 'center');
     }
+    if (bed.composted) {
+      text(ctx, 'composted → RICH next planting', r.x + r.w / 2, r.y + 96, 11.5, '#ffe9a8', 'center', true);
+    }
   }
 
   // moisture pips, small at the top-right: filled blue for water held in
@@ -871,8 +888,9 @@ function drawWell(ctx, state) {
 }
 
 // ---- garden identity props: scarecrow, beehive, butterflies -----------------
-// Pure scenery, no mechanics: a scarecrow on the back fence, a beehive
-// hanging by the well and two butterflies over the beds. They exist so the
+// A scarecrow on the back fence, the shop's beehive hanging by the well
+// (its bees pollinate nearby flowers once owned) and two butterflies over
+// the beds. They exist so the
 // sheet reads "garden" at thumbnail size before a single label is read —
 // the silhouette of a hat, outstretched straw arms and a hive is a garden
 // in any language. All three sit in the fence strip or over the plants,
@@ -1047,9 +1065,15 @@ function drawBeehive(ctx, state) {
     ctx.ellipse(cx, top - 5, 13, 3, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+  // an owned hive wears its OWNED tag and keeps a busier patrol; before
+  // the purchase the same hive waits in the shop strip at 60 coins
+  if (state.shop.beehive) {
+    pill(ctx, cx - 26, top + 46, 'OWNED', 'rgba(44,122,56,0.95)', '#fff6df', 10.5);
+  }
   // bees on patrol: a gold dot with a pale wing, orbiting the entrance
   const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
-  for (let i = 0; i < 3; i++) {
+  const beeCount = state.shop.beehive ? 5 : 3;
+  for (let i = 0; i < beeCount; i++) {
     const a = t * (1.6 + i * 0.35) + i * 2.1;
     const bx = cx + Math.cos(a) * (22 + i * 5);
     const by = top + 24 + Math.sin(a * 1.7) * 9;
@@ -1068,6 +1092,110 @@ function drawBeehive(ctx, state) {
     ctx.lineTo(bx - 1, by + 2.4);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+// Pollination you can see: once the hive is owned, bees leave it and work
+// the flowering crops in its range, the same beds whose prime ripening
+// they shorten by a night.
+function drawPollinationBees(ctx, state) {
+  if (!state.shop.beehive) return;
+  const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  ctx.save();
+  for (let i = 0; i < BED_COLS * BED_ROWS; i++) {
+    if (!isPollinationBed(i)) continue;
+    const bed = state.beds[i];
+    if (!bed.crop || growthStage(bed.crop) < 3) continue;
+    const r = bedRect(i);
+    for (let b = 0; b < 2; b++) {
+      const a = t * (2.2 + b * 0.5) + i * 1.7 + b * 3.1;
+      const bx = r.x + r.w / 2 + Math.cos(a) * (34 + b * 14);
+      const by = r.y + 34 + Math.sin(a * 1.6) * 10;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(bx + 2.5, by - 3.5, 4.2, 2.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f2b134';
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#7a5200';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bx - 1.2, by - 3);
+      ctx.lineTo(bx - 1.2, by + 3);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// The glasshouse over the two top-right beds: pale panes, white posts and
+// a pitched roof line drawn over the crops, with its name on a shared
+// label above the beds. In winter the roof carries snow while the crops
+// under it keep full pace.
+function drawGlasshouse(ctx, state) {
+  const season = seasonOfDay(state.day);
+  ctx.save();
+  for (const index of GLASSHOUSE_BEDS) {
+    const r = bedRect(index);
+    // glass tint and two diagonal shines over the bed
+    ctx.fillStyle = 'rgba(165,215,245,0.16)';
+    roundRect(ctx, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 9);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(r.x + 26, r.y + r.h - 6);
+    ctx.lineTo(r.x + 76, r.y + 4);
+    ctx.moveTo(r.x + 96, r.y + r.h - 6);
+    ctx.lineTo(r.x + 146, r.y + 4);
+    ctx.stroke();
+    // white frame: posts, rails and a centre mullion
+    ctx.strokeStyle = 'rgba(248,252,255,0.95)';
+    ctx.lineWidth = 4;
+    roundRect(ctx, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 9);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(r.x + r.w / 2, r.y - 3);
+    ctx.lineTo(r.x + r.w / 2, r.y + r.h + 3);
+    ctx.moveTo(r.x - 3, r.y + r.h / 2);
+    ctx.lineTo(r.x + r.w + 3, r.y + r.h / 2);
+    ctx.stroke();
+    // pitched roof line above the bed, snow resting on it in winter
+    ctx.strokeStyle = 'rgba(248,252,255,0.95)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(r.x - 3, r.y - 3);
+    ctx.lineTo(r.x + r.w / 2, r.y - 16);
+    ctx.lineTo(r.x + r.w + 3, r.y - 3);
+    ctx.stroke();
+    if (season === 3) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(r.x + 8, r.y - 6);
+      ctx.lineTo(r.x + r.w / 2, r.y - 17);
+      ctx.lineTo(r.x + r.w - 8, r.y - 6);
+      ctx.stroke();
+    }
+  }
+  // one shared label above the beds, centred on the left glass bed so it
+  // never covers the hive hanging over the right one
+  const left = bedRect(GLASSHOUSE_BEDS[0]);
+  const cx = left.x + left.w / 2;
+  ctx.font = 'bold 12.5px system-ui, sans-serif';
+  const label = season === 3 ? 'GLASSHOUSE · winter-proof' : 'GLASSHOUSE';
+  const w = ctx.measureText(label).width + 18;
+  ctx.fillStyle = 'rgba(46,96,128,0.92)';
+  roundRect(ctx, cx - w / 2, left.y - 38, w, 20, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 1.6;
+  roundRect(ctx, cx - w / 2, left.y - 38, w, 20, 10);
+  ctx.stroke();
+  text(ctx, label, cx, left.y - 28, 12.5, '#ffffff', 'center', true);
   ctx.restore();
 }
 
@@ -1184,10 +1312,14 @@ function drawCalendar(ctx, state) {
   }
 
   const wx = 1108;
-  drawWeatherIcon(ctx, weatherToday(state), wx, 28, 0.95);
-  text(ctx, WEATHER[weatherToday(state)].label, wx + 24, 28, 15.5, COLORS.ink, 'left', true);
-  drawWeatherIcon(ctx, weatherTomorrow(state), wx, 54, 0.95);
-  text(ctx, `tomorrow ${WEATHER[weatherTomorrow(state)].label}`, wx + 24, 54, 13, '#6b5636');
+  drawWeatherIcon(ctx, weatherToday(state), wx, 25, 0.95);
+  text(ctx, WEATHER[weatherToday(state)].label, wx + 24, 25, 15.5, COLORS.ink, 'left', true);
+  // the mini forecast: tomorrow and the day after, small under today's
+  // weather, so watering ahead of a drought is a visible plan
+  drawWeatherIcon(ctx, weatherTomorrow(state), wx, 42, 0.8);
+  text(ctx, `tomorrow ${WEATHER[weatherTomorrow(state)].label}`, wx + 22, 42, 12.5, '#6b5636');
+  drawWeatherIcon(ctx, weatherDayAfter(state), wx, 56, 0.75);
+  text(ctx, `day+2 ${WEATHER[weatherDayAfter(state)].label}`, wx + 22, 56, 11.5, '#6b5636');
   const starNames = CROPS.filter((c) => c.bonus === season).map((c) => c.name.split(' ').pop()).join(' + ');
   text(ctx, starNames ? `★ ${starNames} x2` : '★ no star crop in Winter', 1096, 70, 11.5, '#a8561f', 'left', true);
 }
@@ -1286,47 +1418,56 @@ function focusBedIndex(state) {
 }
 
 function drawInspector(ctx, state) {
-  const x = 508;
+  // the inspector shares its row with the shop strip now, so its lines
+  // are set tighter: bar, soil and prime progress on one row of three
+  const x = 628;
   const y = DOCK_Y + 96;
-  dockCard(ctx, x, y, 496, 58, 'BED INSPECTOR');
+  const w = 376;
   const index = focusBedIndex(state);
   const bed = state.beds[index];
   const season = seasonOfDay(state.day);
-  text(ctx, `bed ${index + 1} of 18`, x + 486, y + 11, 11.5, '#8a7d63', 'right');
+  dockCard(ctx, x, y, w, 58, isGlasshouseBed(index) ? 'BED INSPECTOR · GLASSHOUSE' : 'BED INSPECTOR');
+  text(ctx, `bed ${index + 1} of 18`, x + w - 10, y + 11, 11.5, '#8a7d63', 'right');
   if (bed.crop) {
     const crop = CROPS[bed.crop.type];
     const stage = growthStage(bed.crop);
     const left = Math.max(0, Math.ceil(crop.growDays - bed.crop.growth));
     text(ctx, `${crop.name} — ${STAGE_WORDS[stage]}`, x + 12, y + 28, 14.5, COLORS.ink, 'left', true);
-    text(ctx, isRipe(bed.crop) ? 'harvest now' : `ripe in ${left}d`, x + 486, y + 28, 13, isRipe(bed.crop) ? '#a8561f' : '#6b5636', 'right', isRipe(bed.crop));
+    text(ctx, isRipe(bed.crop) ? 'harvest now' : `ripe in ${left}d`, x + w - 10, y + 28, 13, isRipe(bed.crop) ? '#a8561f' : '#6b5636', 'right', isRipe(bed.crop));
     const frac = Math.min(1, bed.crop.growth / crop.growDays);
     ctx.fillStyle = '#e3d9bd';
-    roundRect(ctx, x + 12, y + 38, 170, 9, 4);
+    roundRect(ctx, x + 12, y + 38, 108, 9, 4);
     ctx.fill();
     ctx.fillStyle = isRipe(bed.crop) ? COLORS.gold : '#7ec850';
     if (frac > 0) {
-      roundRect(ctx, x + 12, y + 38, 170 * frac, 9, 4);
+      roundRect(ctx, x + 12, y + 38, 108 * frac, 9, 4);
       ctx.fill();
     }
-    text(ctx, `soil ${bed.moisture}/3 · ${bed.soil === 'rich' ? 'RICH +50%' : bed.soil === 'tired' ? 'TIRED ½' : 'FRESH'}`, x + 192, y + 42, 12.5, '#6b5636');
-    const pp = primeProgress(bed.crop);
+    text(ctx, `soil ${bed.moisture}/3 ${bed.soil === 'rich' ? 'RICH+50%' : bed.soil === 'tired' ? 'TIRED½' : 'FRESH'}`, x + 128, y + 42, 12, '#6b5636');
+    const needed = effectivePrimeNights(bed.crop);
     const primeLine = isPrimeRipe(bed.crop)
-      ? '★ PRIME — sells x1.5'
+      ? '★ PRIME x1.5'
       : isRipe(bed.crop)
-        ? 'not prime — dry soil'
-        : pp > 0
-          ? `★ banking: ${Math.round(pp * 4)}/4 wet nights`
-          : 'water 2+ nightly → PRIME x1.5';
-    text(ctx, primeLine, x + 486, y + 42, 13, '#a8561f', 'right');
+        ? 'not prime'
+        : bed.crop.pollinated
+          ? `★ pollinated ${bed.crop.wetNights}/${needed}`
+          : bed.crop.wetNights > 0
+            ? `★ ${bed.crop.wetNights}/${needed} wet nights`
+            : 'water 2+ → PRIME';
+    text(ctx, primeLine, x + w - 10, y + 42, 12.5, '#a8561f', 'right', true);
+    if (isGlasshouseBed(index) && season === 3) {
+      text(ctx, 'glass: full winter pace', x + 12, y + 53, 10.5, '#2e6080', 'left', true);
+    }
   } else {
     const t = state.seedTool;
     const crop = CROPS[t];
     const soil = soilStateFor(bed, t);
     const ripeDay = Math.min(28, state.day + crop.growDays);
     text(ctx, 'Empty bed', x + 12, y + 28, 14.5, COLORS.ink, 'left', true);
-    text(ctx, `sow ${crop.name}: ripe day ${ripeDay}`, x + 486, y + 28, 13, '#6b5636', 'right');
-    const star = crop.bonus === season ? `★x2 in ${SEASONS[season].name} now` : `★x2 in ${SEASONS[crop.bonus].name}`;
-    text(ctx, `soil would be ${soil.toUpperCase()} · sells ${priceOf(state, t)} · ${star}`, x + 12, y + 45, 12.5, soil === 'rich' ? '#4d8f2f' : '#a8561f');
+    text(ctx, `sow ${crop.name}: ripe day ${ripeDay}`, x + w - 10, y + 28, 12.5, '#6b5636', 'right');
+    const star = crop.bonus === season ? `★x2 ${SEASONS[season].name} now` : `★x2 ${SEASONS[crop.bonus].name}`;
+    const compostNote = bed.composted ? ' · composted' : '';
+    text(ctx, `soil ${soil.toUpperCase()} · sells ${priceOf(state, t)} · ${star}${compostNote}`, x + 12, y + 45, 12, soil === 'rich' ? '#4d8f2f' : '#a8561f');
   }
 }
 
@@ -1352,6 +1493,15 @@ function gardenLog(state) {
   return line;
 }
 
+// The rules line under the log grows with the garden: once the hive is
+// owned it names the pollination rule, and in winter the glasshouse rule.
+function legendLine(state) {
+  let legend = 'Stages: Seed → Sprout → Growing → Flower → Ripe ★PRIME · soil moisture carries overnight · RICH +50%';
+  if (state.shop.beehive) legend += ' · bees pollinate → PRIME sooner';
+  if (seasonOfDay(state.day) === 3) legend += ' · glasshouse full pace';
+  return legend;
+}
+
 // The garden log rides the path above the dock on its own dark pill, so
 // the pouch label below it never collides. A second row under the log
 // spells out the growth stages and the soil rules in words: the depth a
@@ -1362,7 +1512,7 @@ function gardenLog(state) {
 // (see drawPlayScene): HUD text stays on top, so the gardener's legs
 // never swallow a word of the log or the legend.
 function drawGardenLog(ctx, state) {
-  const legend = 'Stages: Seed → Sprout → Growing → Flower → Ripe ★PRIME · soil moisture carries overnight · RICH +50%';
+  const legend = legendLine(state);
   ctx.save();
   ctx.font = 'bold 13.5px system-ui, sans-serif';
   const logTextW = ctx.measureText(gardenLog(state)).width;
@@ -1377,21 +1527,54 @@ function drawGardenLog(ctx, state) {
   text(ctx, legend, 35, DOCK_Y - 2, 12.5, '#ffe9a8', 'left', true);
 }
 
+// The garden shop strip: three upgrades side by side, each named with
+// its price or its OWNED state, so the year's progression reads at a
+// glance. Compost shows how many bags the year has bought.
+function drawShop(ctx, state) {
+  const card = shopCardRect();
+  ctx.save();
+  ctx.fillStyle = '#fffdf4';
+  ctx.strokeStyle = COLORS.creamEdge;
+  ctx.lineWidth = 2;
+  roundRect(ctx, card.x, card.y, card.w, card.h, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  text(ctx, 'GARDEN SHOP', card.x + card.w / 2, card.y + 9, 11.5, '#8a7d63', 'center', true);
+  SHOP_ITEMS.forEach((item, i) => {
+    const bx = card.x + 5 + i * 64;
+    const owned = shopOwned(state, item.id);
+    const name = item.id === 'compost' && state.shop.compost > 0 ? `Compost ×${state.shop.compost}` : item.name;
+    text(ctx, name, bx + 29, card.y + 22, item.id === 'compost' && state.shop.compost > 0 ? 10 : 11, COLORS.ink, 'center', true);
+    if (owned) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(44,122,56,0.92)';
+      roundRect(ctx, bx, card.y + 29, 58, 18, 8);
+      ctx.fill();
+      ctx.restore();
+      text(ctx, 'OWNED', bx + 29, card.y + 38.5, 11, '#fff6df', 'center', true);
+    } else {
+      drawButton(ctx, shopBuyRect(i), `BUY ${item.cost}`, { size: 11, disabled: state.coins < item.cost });
+    }
+  });
+}
+
 function drawToolbar(ctx, state) {
   panel(ctx, 16, DOCK_Y, VIEW_W - 32, 164);
   drawPouch(ctx, state);
   drawBasket(ctx, state);
   drawOrder(ctx, state);
   drawInspector(ctx, state);
+  drawShop(ctx, state);
   for (const b of toolbarButtons()) {
     if (b.id === 'refill') {
-      drawButton(ctx, b, 'REFILL CAN', { sub: `${state.can}/${CAN_CAPACITY} · free`, size: 14 });
+      drawButton(ctx, b, 'REFILL CAN', { sub: `${state.can}/${canCapacity(state)} · free`, size: 13.5 });
     } else if (b.id === 'water') {
-      drawButton(ctx, b, 'WATER', { sub: 'watering can · key 5', active: state.tool === 'water' });
+      drawButton(ctx, b, 'WATER', { sub: 'watering can · key 5', active: state.tool === 'water', size: 16 });
     } else if (b.id === 'harvest') {
-      drawButton(ctx, b, 'HARVEST', { sub: 'key 6', active: state.tool === 'harvest' });
+      drawButton(ctx, b, 'HARVEST', { sub: 'key 6', active: state.tool === 'harvest', size: 15 });
     } else if (b.id === 'clear') {
-      drawButton(ctx, b, 'CLEAR', { sub: 'key 7', active: state.tool === 'clear' });
+      drawButton(ctx, b, 'CLEAR', { sub: 'key 7', active: state.tool === 'clear', size: 12.5 });
     } else if (b.id === 'endday') {
       drawButton(ctx, b, 'END DAY', { sub: `Day ${Math.min(state.day, YEAR_DAYS)} of ${YEAR_DAYS} · key E`, gold: true, size: 22 });
     }
@@ -1563,7 +1746,7 @@ export function drawCanInHand(ctx, state) {
 
   if (state.tool === 'water') {
     const tilt = pouring ? -0.42 : -0.12;
-    const rose = drawCanShape(ctx, hx - 2, hy - 14, tilt, state.can / CAN_CAPACITY);
+    const rose = drawCanShape(ctx, hx - 2, hy - 14, tilt, state.can / canCapacity(state));
     if (pouring) {
       // droplets arc from the rose onto the target bed's soil, where the
       // splash rings spread and the earth darkens
@@ -1601,7 +1784,7 @@ export function drawCanInHand(ctx, state) {
     // float that rises over the target bed on the gardener's right.
     // A target in the first column leaves no room on the left, so the
     // chip steps right, past the float, instead.
-    const chipLabel = `Watering can in hand ${state.can}/${CAN_CAPACITY}`;
+    const chipLabel = `Watering can in hand ${state.can}/${canCapacity(state)}`;
     ctx.save();
     ctx.font = 'bold 12.5px system-ui, sans-serif';
     const chipW = ctx.measureText(chipLabel).width + 38;
@@ -1617,7 +1800,7 @@ export function drawCanInHand(ctx, state) {
     ctx.lineWidth = 1.2;
     roundRect(ctx, chipX, chipY, chipW, 22, 11);
     ctx.stroke();
-    drawMiniCan(ctx, chipX + 15, chipY + 11, state.can / CAN_CAPACITY);
+    drawMiniCan(ctx, chipX + 15, chipY + 11, state.can / canCapacity(state));
     text(ctx, chipLabel, chipX + 28, chipY + 11.5, 12.5, '#fff6df', 'left', true);
   } else if (state.tool === 'harvest') {
     // a woven basket in hand, ready for the ripe bed
@@ -1721,6 +1904,8 @@ function drawPlayScene(ctx, state, fx, drawFxFn) {
   drawScarecrow(ctx, state);
   drawBeehive(ctx, state);
   for (let i = 0; i < BED_COLS * BED_ROWS; i++) drawBed(ctx, state, i);
+  drawGlasshouse(ctx, state);
+  drawPollinationBees(ctx, state);
   drawWell(ctx, state);
   drawButterflies(ctx, state);
   drawToolbar(ctx, state);

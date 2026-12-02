@@ -6,9 +6,9 @@
 // here edits state behind the game's back: every action is a garden.js or
 // economy.js call a player could make.
 
-import { CROPS, YEAR_DAYS, bedRect } from './config.js';
+import { CROPS, YEAR_DAYS, bedRect, isGlasshouseBed } from './config.js';
 import { clearBed, endDay, growthStage, harvestBed, isPrimeRipe, isRipe, newGame, plantBed, refillCan, rollOrder, rollSecondOrder, seasonOfDay, waterBed, weatherToday } from './garden.js';
-import { basketValue, buySeed, canDeliver, canDeliverOrder, deliverOrder, sellBasket } from './economy.js';
+import { basketValue, buySeed, buyShopItem, canDeliver, canDeliverOrder, deliverOrder, sellBasket } from './economy.js';
 import { soilStateFor } from './soil.js';
 import { addFloat, spawnDroplets, spawnFrostSparkle, spawnPrimeSparkles, spawnSparkles, spawnSplashRing } from './fx.js';
 
@@ -99,6 +99,14 @@ export function gardenerWater(state) {
   }
 }
 
+// The scripted gardener shops like a player: the Big Can first once the
+// purse can spare it, then the Beehive, keeping a seed reserve. Compost
+// stays a staging choice, applied to a named bed for the camera.
+export function gardenerShop(state) {
+  if (!state.shop.bigCan && state.coins >= 90) buyShopItem(state, 'bigCan');
+  if (!state.shop.beehive && state.coins >= 130) buyShopItem(state, 'beehive');
+}
+
 export function gardenerMorning(state, opts = {}) {
   const keepRipe = opts.keepRipe || 0;
   const keepBeds = opts.keepBeds || [];
@@ -129,6 +137,7 @@ export function gardenerMorning(state, opts = {}) {
   } else if (opts.waterMode !== 'none') {
     gardenerWater(state);
   }
+  gardenerShop(state);
 }
 
 export function runDays(state, count, opts = {}) {
@@ -180,6 +189,21 @@ function directedPlant(state, index, type) {
   if (!ensureSeed(state, type)) return false;
   if (bed.crop) clearBed(state, index);
   return plantBed(state, index, type).ok;
+}
+
+// Buy the shop out for the camera through the game's own purchase calls:
+// both one-time upgrades, then compost bags on a named bed, so the shop
+// strip shows OWNED, OWNED and the compost count the year has bought.
+function stageShop(state, compostBed) {
+  buyShopItem(state, 'bigCan');
+  buyShopItem(state, 'beehive');
+  const c = bedCenter(compostBed);
+  state.mouse.x = c.x;
+  state.mouse.y = c.y;
+  state.lastBed = compostBed;
+  while (state.shop.compost < 2 && buyShopItem(state, 'compost').ok) {
+    // two bags on the chosen bed; the loop stops at the staged count
+  }
 }
 
 function aimCanAtBed(state, fx, index) {
@@ -276,6 +300,10 @@ function stageCover(state, fx) {
     ?? frontFirst.find((i) => growthStage(state.beds[i].crop) === 3)
     ?? frontFirst.find((i) => state.beds[i].crop);
   if (target === undefined) target = 14;
+  // the year's upgrades are bought by cover morning: the shop strip shows
+  // Beehive and Big Can OWNED with two compost bags spent, and the can
+  // chip reads /9 over the growing bed
+  stageShop(state, target);
   aimCanAtBed(state, fx, target);
   clearBanner(state);
 }
@@ -374,6 +402,7 @@ function stageHarvest(state, fx) {
   deliverOrder(state);
   gardenerPlant(state);
   gardenerWater(state);
+  stageShop(state, 14);
   refillCan(state);
   restockPouch(state);
   state.tool = 'harvest';
@@ -392,24 +421,35 @@ function stageWinter(state, fx) {
   // that still hurries through the cold. They go on the front row so the
   // gardener waters one from the front path
   gardenerMorning(state, { holdBasket: true });
+  // under glass, summer crops keep summer pace: a tomato and a melon go
+  // into the glasshouse beds today and stand flowering/growing on the
+  // winter morning while the open beds crawl at half speed
+  for (const type of [1, 2, 3]) {
+    if (directedPlant(state, 5, type)) break;
+  }
+  for (const type of [2, 3, 1]) {
+    if (directedPlant(state, 4, type)) break;
+  }
   let radishes = 0;
   for (let i = 12; i < state.beds.length && radishes < 3; i++) {
     if (directedPlant(state, i, 0)) radishes++;
   }
   for (let i = 0; i < state.beds.length && radishes < 3; i++) {
+    if (isGlasshouseBed(i)) continue; // the glass beds keep their summer crops
     if (directedPlant(state, i, 0)) radishes++;
   }
   endDay(state); // day 25
-  gardenerMorning(state, { holdBasket: true });
+  gardenerMorning(state, { holdBasket: true, keepBeds: [4, 5] });
   endDay(state); // day 26
-  gardenerMorning(state, { keepRipe: 3, holdBasket: true, waterMode: 'none' });
+  gardenerMorning(state, { keepRipe: 3, holdBasket: true, waterMode: 'none', keepBeds: [4, 5] });
   for (let i = 0; i < state.beds.length; i++) {
     const bed = state.beds[i];
-    if (bed.crop && bed.moisture < 3 && i % 3 !== 2) {
+    if (bed.crop && bed.moisture < 3 && (i % 3 !== 2 || isGlasshouseBed(i))) {
       if (state.can <= 0) refillCan(state);
       waterBed(state, i);
     }
   }
+  stageShop(state, 5);
   restockPouch(state);
   // the can pours over a prime front-row radish from the front path
   const frontFirst = [14, 13, 15, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
