@@ -1,6 +1,7 @@
 // audio.js — procedural WebAudio: every sound is a small oscillator gesture,
-// no files. The context is created on the first user gesture (browser policy)
-// and stays silent in screenshot staging, where nobody clicks.
+// no files. The context is created on the first user gesture (browser
+// policy) and stays silent in screenshot staging, where nobody clicks.
+// A prime harvest gets its own bright arpeggio so quality is audible too.
 
 let ctx = null;
 
@@ -49,6 +50,14 @@ export function sfxHarvest() {
   tone(1568, 0.16, 'triangle', 0.08, 0.14);
 }
 
+export function sfxPrime() {
+  // the prime arpeggio climbs one note higher than an ordinary harvest
+  tone(880, 0.1, 'triangle', 0.1);
+  tone(1174, 0.1, 'triangle', 0.1, 0.06);
+  tone(1568, 0.12, 'triangle', 0.1, 0.12);
+  tone(2093, 0.22, 'triangle', 0.09, 0.18);
+}
+
 export function sfxCoin() {
   tone(988, 0.09, 'square', 0.05);
   tone(1319, 0.2, 'square', 0.05, 0.07);
@@ -69,6 +78,14 @@ export function sfxDay() {
   tone(523, 0.16, 'triangle', 0.09);
   tone(659, 0.16, 'triangle', 0.09, 0.12);
   tone(784, 0.26, 'triangle', 0.09, 0.24);
+}
+
+export function sfxSeason() {
+  // the season-turn jingle: four rising notes, one per season of the year
+  tone(523, 0.12, 'triangle', 0.1);
+  tone(659, 0.12, 'triangle', 0.1, 0.09);
+  tone(784, 0.12, 'triangle', 0.1, 0.18);
+  tone(1047, 0.28, 'triangle', 0.1, 0.27);
 }
 
 export function sfxClick() {

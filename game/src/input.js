@@ -1,14 +1,15 @@
-// input.js — mouse and keyboard become garden actions. A click answers in the
-// same frame: the bed pops, droplets or sparkles fly, a label floats up, and
-// the sound lands with the picture. Hit-tests use the rectangles render.js
-// exports, so a button is clickable exactly where it is drawn.
+// input.js — mouse and keyboard become garden actions. A click answers in
+// the same frame: the bed pops, droplets or sparkles fly, a label floats
+// up, and the sound lands with the picture. Planting announces the soil it
+// found, harvesting a prime crop bursts gold. Hit-tests use the rectangles
+// render.js exports, so a button is clickable exactly where it is drawn.
 
 import { BED_COLS, CROPS, bedRect } from './config.js';
 import { clearBed, endDay, harvestBed, plantBed, refillCan, waterBed } from './garden.js';
 import { buySeed, deliverOrder, sellBasket } from './economy.js';
-import { addFloat, spawnDroplets, spawnPetalBurst, spawnSoilPuff, spawnSparkles } from './fx.js';
+import { addFloat, spawnPetalBurst, spawnPourArc, spawnPrimeSparkles, spawnSoilPuff, spawnSparkles, spawnSplashRing } from './fx.js';
 import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, startButtonRect, toolbarButtons } from './render.js';
-import { ensureAudio, sfxClick, sfxCoin, sfxDay, sfxError, sfxHarvest, sfxOrder, sfxPlant, sfxRefill, sfxWater } from './audio.js';
+import { ensureAudio, sfxClick, sfxCoin, sfxDay, sfxError, sfxHarvest, sfxOrder, sfxPlant, sfxPrime, sfxRefill, sfxSeason, sfxWater } from './audio.js';
 
 function inside(r, x, y) {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
@@ -32,7 +33,8 @@ export function applyToolToBed(state, fx, index) {
     const res = plantBed(state, index, state.seedTool);
     if (res.ok) {
       spawnSoilPuff(fx, c.x, c.y + 18);
-      addFloat(fx, c.x, c.y - 34, `Planted ${CROPS[state.seedTool].name}`, '#d9f2c2');
+      const soilNote = res.soil === 'rich' ? ' · RICH soil +50%' : res.soil === 'tired' ? ' · TIRED soil — rotate!' : '';
+      addFloat(fx, c.x, c.y - 34, `Planted ${CROPS[state.seedTool].name}${soilNote}`, res.soil === 'tired' ? '#ffd9a8' : '#d9f2c2', soilNote ? 17 : 19);
       sfxPlant();
     } else if (res.why === 'no-seeds') {
       addFloat(fx, c.x, c.y - 34, 'No seeds — buy in the pouch', '#ffd9a8');
@@ -46,8 +48,10 @@ export function applyToolToBed(state, fx, index) {
   if (state.tool === 'water') {
     const res = waterBed(state, index);
     if (res.ok) {
-      spawnDroplets(fx, c.x - 30, c.y - 46, 16);
-      addFloat(fx, c.x, c.y - 40, 'Watered +2', '#bde8ff');
+      spawnPourArc(fx, c.x + 6, c.y - 44, 26);
+      spawnSplashRing(fx, c.x - 12, c.y + 16);
+      const primePace = state.beds[index].moisture >= 3;
+      addFloat(fx, c.x, c.y - 40, primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 17 : 19);
       sfxWater();
     } else if (res.why === 'can-empty') {
       addFloat(fx, c.x, c.y - 40, 'Can empty — refill (F)', '#ffd9a8');
@@ -61,10 +65,17 @@ export function applyToolToBed(state, fx, index) {
   if (state.tool === 'harvest') {
     const res = harvestBed(state, index);
     if (res.ok) {
-      spawnSparkles(fx, c.x, c.y - 10, 14);
-      spawnPetalBurst(fx, c.x, c.y - 4, 9);
-      addFloat(fx, c.x, c.y - 40, `+1 ${CROPS[res.type].name}`, '#ffec9e');
-      sfxHarvest();
+      if (res.prime) {
+        spawnPrimeSparkles(fx, c.x, c.y - 12, 20);
+        spawnPetalBurst(fx, c.x, c.y - 4, 9);
+        addFloat(fx, c.x, c.y - 40, `+1 ★ PRIME ${CROPS[res.type].name} x1.5`, '#ffec9e', 20);
+        sfxPrime();
+      } else {
+        spawnSparkles(fx, c.x, c.y - 10, 14);
+        spawnPetalBurst(fx, c.x, c.y - 4, 9);
+        addFloat(fx, c.x, c.y - 40, `+1 ${CROPS[res.type].name}`, '#ffec9e');
+        sfxHarvest();
+      }
     } else {
       addFloat(fx, c.x, c.y - 40, 'Not ripe yet', '#ffd9a8');
       sfxError();
@@ -86,7 +97,7 @@ export function applyToolToBed(state, fx, index) {
 export function doSell(state, fx) {
   const res = sellBasket(state);
   if (res.ok) {
-    addFloat(fx, 1092, 396, `Sold +${res.value}`, '#ffec9e');
+    addFloat(fx, 1092, 396, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
     sfxCoin();
   } else {
     sfxError();
@@ -97,7 +108,7 @@ export function doSell(state, fx) {
 export function doDeliver(state, fx) {
   const res = deliverOrder(state);
   if (res.ok) {
-    addFloat(fx, 1092, 521, `ORDER +${res.value}`, '#ffec9e');
+    addFloat(fx, 1092, 442, `ORDER +${res.value}`, '#ffec9e');
     spawnSparkles(fx, 1092, 486, 16);
     sfxOrder();
   } else {
@@ -108,7 +119,9 @@ export function doDeliver(state, fx) {
 
 export function doEndDay(state) {
   endDay(state);
-  sfxDay();
+  // a season turning gets the brighter jingle; an ordinary night the soft one
+  if (state.bannerGold) sfxSeason();
+  else sfxDay();
 }
 
 export function handleClick(state, fx, x, y, hooks) {

@@ -1,6 +1,7 @@
 // random.js — a tiny seeded generator (mulberry32) so a year of weather and
-// market orders is the same every time the same seed is played. The screenshot
-// staging and the full-year simulation both depend on that determinism.
+// market orders is the same every time the same seed is played. The
+// screenshot staging and the full-year simulation both depend on that
+// determinism: same seed, same year, same earned total.
 
 export function makeRng(seed) {
   let a = (seed >>> 0) || 1;
@@ -30,4 +31,9 @@ export function randInt(rng, lo, hi) {
 
 export function pickIndex(rng, length) {
   return Math.floor(rng() * length);
+}
+
+// True with probability p: the readable form of the market's seasonal lean.
+export function chance(rng, p) {
+  return rng() < p;
 }

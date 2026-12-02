@@ -1,10 +1,11 @@
 // main.js — boot and heartbeat: build the year, wire mouse and keyboard to
 // input.js, advance the feedback effects, and paint with render.js. With a
-// ?shot=cover|water|harvest|year parameter the scripted gardener in shots.js
-// stages that scene first and the frame is held still for the camera.
+// ?shot=cover|water|harvest|winter|year parameter the scripted gardener in
+// shots.js stages that scene first and the frame is held still for the
+// camera; the staged state is published for play-testing tools.
 
 import { VIEW_H, VIEW_W } from './config.js';
-import { newGame } from './garden.js';
+import { growthStage, isPrimeRipe, isRipe, newGame } from './garden.js';
 import { drawFx, makeFx, updateFx } from './fx.js';
 import { render } from './render.js';
 import { handleClick, handleKey } from './input.js';
@@ -22,6 +23,23 @@ const shot = params.get('shot');
 let state = newGame(seed);
 let fx = makeFx();
 
+function bedSummary(s) {
+  const stages = [0, 0, 0, 0, 0];
+  const ripeTypes = [];
+  let primeRipe = 0;
+  let rich = 0;
+  let tired = 0;
+  for (const bed of s.beds) {
+    if (!bed.crop) continue;
+    stages[growthStage(bed.crop)]++;
+    if (isRipe(bed.crop)) ripeTypes.push(bed.crop.type);
+    if (isPrimeRipe(bed.crop)) primeRipe++;
+    if (bed.soil === 'rich') rich++;
+    if (bed.soil === 'tired') tired++;
+  }
+  return { stages, ripeTypes, primeRipe, rich, tired };
+}
+
 if (shot) {
   stageScene(state, fx, shot);
   const info = {
@@ -30,16 +48,20 @@ if (shot) {
     earned: state.earned,
     coins: state.coins,
     harvested: state.harvested,
+    primesHarvested: state.primesHarvested,
     yearOver: state.yearOver,
     basket: [...state.basket],
+    primeBasket: [...state.primeBasket],
     seeds: [...state.seeds],
+    order: state.order ? { ...state.order } : null,
+    beds: bedSummary(state),
   };
   window.__shotInfo = info;
   document.title = `SHOT ${shot} day=${info.day} earned=${info.earned} yearOver=${info.yearOver}`;
   console.log('shot-info', JSON.stringify(info));
 } else {
   const year = simulateYear(seed);
-  console.log('sim-year', JSON.stringify({ earned: year.earned, harvested: year.harvested, yearOver: year.yearOver }));
+  console.log('sim-year', JSON.stringify({ earned: year.earned, harvested: year.harvested, primes: year.primesHarvested, yearOver: year.yearOver }));
 }
 
 const hooks = {

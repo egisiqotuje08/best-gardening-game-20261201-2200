@@ -1,7 +1,8 @@
-// fx.js — the garden answers at once: droplet sprays when the can pours,
-// sparkles when a ripe crop lifts, floating "+1 Tomato" labels, and a little
-// scale pop on the bed that was touched. Particles and floats are plain data;
-// render.js draws them, main.js advances them.
+// fx.js — the garden answers at once: a pouring arc of droplets and a
+// splash ring when the can tips, gold sparkles when a prime crop lifts,
+// floating "+1 Tomato" labels, and a little scale pop on the bed that was
+// touched. Particles and floats are plain data; render.js draws them,
+// main.js advances them.
 
 export function makeFx() {
   return { particles: [], floats: [] };
@@ -22,6 +23,30 @@ export function spawnDroplets(fx, x, y, count = 14) {
   }
 }
 
+// The pour itself: droplets leave the can's rose in an arc and land across
+// the bed, so a still frame shows water mid-flight, not just a wet label.
+export function spawnPourArc(fx, x, y, count = 26) {
+  for (let i = 0; i < count; i++) {
+    const t = i / count;
+    fx.particles.push({
+      kind: 'drop',
+      x: x - t * 34 + (Math.random() - 0.5) * 6,
+      y: y + t * 26 + (Math.random() - 0.5) * 5,
+      vx: -26 - Math.random() * 22,
+      vy: 26 + t * 66,
+      life: 0.6 + Math.random() * 0.35,
+      maxLife: 0.95,
+      size: 2.6 + Math.random() * 2.8,
+    });
+  }
+}
+
+// A ring spreading over the soil where the water lands.
+export function spawnSplashRing(fx, x, y) {
+  fx.particles.push({ kind: 'ring', x, y, vx: 0, vy: 0, life: 0.7, maxLife: 0.7, size: 8 });
+  fx.particles.push({ kind: 'ring', x, y, vx: 0, vy: 0, life: 0.5, maxLife: 0.5, size: 4 });
+}
+
 export function spawnSparkles(fx, x, y, count = 12) {
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
@@ -34,6 +59,23 @@ export function spawnSparkles(fx, x, y, count = 12) {
       life: 0.5 + Math.random() * 0.35,
       maxLife: 0.85,
       size: 2 + Math.random() * 2,
+    });
+  }
+}
+
+// Prime harvests get a taller, brighter burst: quality you can see.
+export function spawnPrimeSparkles(fx, x, y, count = 20) {
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2;
+    fx.particles.push({
+      kind: 'spark',
+      x,
+      y,
+      vx: Math.cos(angle) * (44 + Math.random() * 64),
+      vy: Math.sin(angle) * (44 + Math.random() * 64) - 52,
+      life: 0.65 + Math.random() * 0.4,
+      maxLife: 1.05,
+      size: 2.6 + Math.random() * 2.6,
     });
   }
 }
@@ -70,8 +112,24 @@ export function spawnPetalBurst(fx, x, y, count = 9) {
   }
 }
 
-export function addFloat(fx, x, y, text, color = '#fff6df') {
-  fx.floats.push({ x, y, text, color, life: 1.5, maxLife: 1.5 });
+// Frost glitter for winter beds: pale blue sparks that drift and settle.
+export function spawnFrostSparkle(fx, x, y, count = 8) {
+  for (let i = 0; i < count; i++) {
+    fx.particles.push({
+      kind: 'frost',
+      x: x + (Math.random() - 0.5) * 90,
+      y: y + (Math.random() - 0.5) * 40,
+      vx: (Math.random() - 0.5) * 12,
+      vy: 8 + Math.random() * 14,
+      life: 0.8 + Math.random() * 0.5,
+      maxLife: 1.3,
+      size: 1.6 + Math.random() * 1.8,
+    });
+  }
+}
+
+export function addFloat(fx, x, y, text, color = '#fff6df', size = 19) {
+  fx.floats.push({ x, y, text, color, size, life: 1.5, maxLife: 1.5 });
 }
 
 export function updateFx(fx, dt, frozen = false) {
@@ -82,6 +140,7 @@ export function updateFx(fx, dt, frozen = false) {
     p.y += p.vy * dt;
     if (p.kind === 'drop') p.vy += 260 * dt;
     if (p.kind === 'spark') p.vy += 60 * dt;
+    if (p.kind === 'ring') p.size += 46 * dt;
   }
   fx.particles = fx.particles.filter((p) => p.life > 0);
   for (const f of fx.floats) {
@@ -106,6 +165,17 @@ export function drawFx(ctx, fx) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
+    } else if (p.kind === 'frost') {
+      ctx.fillStyle = '#dff2ff';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'ring') {
+      ctx.strokeStyle = '#bde8ff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, p.size * 1.7, p.size * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
     } else if (p.kind === 'leaf') {
       ctx.fillStyle = '#57b24a';
       ctx.beginPath();
@@ -121,10 +191,10 @@ export function drawFx(ctx, fx) {
   }
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.font = 'bold 19px system-ui, sans-serif';
   for (const f of fx.floats) {
     const alpha = Math.max(0, Math.min(1, f.life / f.maxLife));
     ctx.globalAlpha = alpha;
+    ctx.font = `bold ${f.size || 19}px system-ui, sans-serif`;
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(51,36,26,0.85)';
     ctx.strokeText(f.text, f.x, f.y);

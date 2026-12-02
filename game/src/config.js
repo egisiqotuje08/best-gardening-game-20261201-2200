@@ -1,6 +1,8 @@
-// config.js — every constant of SEASONFALL GARDEN in one place: the field geometry,
-// the four crops with their schedules and season bonuses, the weather table, and the
-// palette. No behaviour lives here; garden.js and economy.js read these tables.
+// config.js — every constant of SEASONFALL GARDEN in one place: the field
+// geometry, the four crops with their schedules, families and season bonuses,
+// the weather table, the soil-rotation and prime-harvest rules, and the
+// palette for each season. No behaviour lives here; garden.js, soil.js and
+// economy.js read these tables.
 
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
@@ -13,6 +15,16 @@ export const SEASONS = [
   { name: 'Summer', color: '#f2b134', dark: '#c07f14' },
   { name: 'Autumn', color: '#e07b39', dark: '#a8561f' },
   { name: 'Winter', color: '#7fb3d5', dark: '#4a7fa5' },
+];
+
+// The garden itself changes with the season: fresh spring green with blossom
+// flecks, warm summer gold-green under a low sun, amber autumn grass strewn
+// with fallen leaves, and pale winter frost with snow resting on the beds.
+export const SEASON_TINTS = [
+  { grassA: '#63b04e', grassB: '#579f42', decor: 'blossom' },
+  { grassA: '#6fae3f', grassB: '#639c36', decor: 'sunglow' },
+  { grassA: '#8a9a3f', grassB: '#7d8c36', decor: 'leaves' },
+  { grassA: '#7fae8e', grassB: '#719e80', decor: 'snow' },
 ];
 
 // Beds: a 6 by 3 grid that owns the left of the screen.
@@ -36,17 +48,33 @@ export function bedRect(index) {
   };
 }
 
-// Crops pay off on different schedules: a radish is quick and cheap, a pumpkin is
-// slow and dear. `bonus` is the season whose price is doubled (the star season).
+// Crops pay off on different schedules: a radish is quick and cheap, a pumpkin
+// is slow and dear. `bonus` is the season whose price is doubled (the star
+// season). `family` drives soil rotation: radish is a root, tomato a fruit,
+// melon and pumpkin are vines. Planting a different family than the bed last
+// fed makes the soil RICH; repeating the family tires it.
+export const FAMILIES = ['ROOT', 'FRUIT', 'VINE'];
 export const CROPS = [
-  { id: 'radish', name: 'Radish', seedCost: 2, price: 6, growDays: 2, bonus: 0, ripe: '#e23b3b', flower: '#f6c9d8' },
-  { id: 'tomato', name: 'Tomato', seedCost: 5, price: 16, growDays: 4, bonus: 1, ripe: '#e2483d', flower: '#ffd94d' },
-  { id: 'melon', name: 'Melon', seedCost: 7, price: 24, growDays: 5, bonus: 1, ripe: '#57a64b', flower: '#ffe066' },
-  { id: 'pumpkin', name: 'Pumpkin', seedCost: 9, price: 32, growDays: 6, bonus: 2, ripe: '#ef7d1a', flower: '#ffb347' },
+  { id: 'radish', name: 'Radish', seedCost: 2, price: 6, growDays: 2, bonus: 0, family: 0, ripe: '#e23b3b', flower: '#f6c9d8' },
+  { id: 'tomato', name: 'Tomato', seedCost: 5, price: 16, growDays: 4, bonus: 1, family: 1, ripe: '#e2483d', flower: '#ffd94d' },
+  { id: 'melon', name: 'Melon', seedCost: 7, price: 24, growDays: 5, bonus: 1, family: 2, ripe: '#57a64b', flower: '#ffe066' },
+  { id: 'pumpkin', name: 'Pumpkin', seedCost: 9, price: 32, growDays: 6, bonus: 2, family: 2, ripe: '#ef7d1a', flower: '#ffb347' },
 ];
 
-// Weather lands on the soil at the end of the day: `moisture` is added to every
-// bed (clamped to 0..3). Frost also stalls a sprout for that night.
+// Soil rotation and the prime harvest. A RICH bed grows its crop half again
+// as fast; a TIRED bed grows at half speed. A crop that spends nearly every
+// night in properly wet soil (moisture 2 or more) ripens PRIME and sells for
+// half again its price — watering well is worth coins, not just survival.
+export const RICH_GROWTH_FACTOR = 1.5;
+export const TIRED_GROWTH_FACTOR = 0.5;
+export const PRIME_PRICE_FACTOR = 1.5;
+export const PRIME_WET_MOISTURE = 2;
+// seasonfall v2: the prime tag wording lives with the other constants so
+// the bed, the basket and the floats can never spell it three ways.
+export const PRIME_TAG_TEXT = '★ PRIME x1.5';
+
+// Weather lands on the soil at the end of the day: `moisture` is added to
+// every bed (clamped to 0..3). Frost also stalls a sprout for that night.
 export const WEATHER = {
   sunny: { label: 'Sunny', moisture: -1 },
   cloudy: { label: 'Cloudy', moisture: 0 },
@@ -72,8 +100,8 @@ export const GRADE_STEPS = [
   [300, 'C'],
 ];
 
-// Right-hand panels and the toolbar share one geometry table so input hit-tests
-// and rendering can never disagree about where a button is.
+// Right-hand panels and the toolbar share one geometry table so input
+// hit-tests and rendering can never disagree about where a button is.
 export const PANEL_X = 940;
 export const PANEL_W = 304;
 export const TOOLBAR_Y = 556;
@@ -84,12 +112,15 @@ export const COLORS = {
   creamEdge: '#d9c48f',
   grassA: '#5da24a',
   grassB: '#549544',
-  soilDry: '#b98a5a',
-  soilWet: '#6e4a2c',
+  soilDry: '#c49a68',
+  soilWet: '#5f3d22',
+  soilRich: '#4a2f18',
   gold: '#ffcf3f',
   leaf: '#3f9e4d',
   leafDark: '#2c7a38',
   water: '#4db8e8',
-  canBody: '#8a94a6',
-  canDark: '#5d6678',
+  canBody: '#7fb6d9',
+  canDark: '#3d6e8f',
+  rich: '#2c7a38',
+  tired: '#b07a2a',
 };
