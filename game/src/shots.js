@@ -195,9 +195,9 @@ function aimCanAtBed(state, fx, index) {
   if (state.beds[index].moisture < 3) waterBed(state, index);
   spawnDroplets(fx, r.x + 132, r.y + 80, 14);
   spawnSplashRing(fx, r.x + 132, r.y + 94);
-  // the float sits above the can, clear of the gardener's face, the hat
-  // and the empty-bed line on the row above
-  addFloat(fx, r.x + 212, r.y - 73, 'Watered +2', '#bde8ff', 24);
+  // the float rides above the pour arc in the path gap between rows,
+  // clear of the can, the gardener's face and every tag around it
+  addFloat(fx, r.x + 172, r.y - 36, 'Watered +2', '#bde8ff', 22);
 }
 
 function stageCover(state, fx) {
@@ -317,27 +317,63 @@ function stageSpring(state, fx) {
   clearBanner(state);
 }
 
-function stageSummer(state, fx) {
-  // Summer, Day 11: the garden at full stretch under a warm sky. Ripe
-  // beds stand loaded, the basket is full, and the gardener pours over
-  // a front-row crop still on its way up — watering as the hero act.
-  runDays(state, 8); // day 9
-  runDays(state, 2, { holdBasket: true }); // day 11, basket filling
-  gardenerMorning(state, { keepRipe: 5, holdBasket: true });
+function stageAutumn(state, fx) {
+  // Autumn, Day 18: the harvest morning. A pumpkin patch sown on Day 12
+  // ripens under amber light, the basket stands full, one ripe bed is
+  // lifted with its prime float in the air, and the market order is
+  // delivered — the day's loop closing cleanly, beds still loaded.
+  runDays(state, 11); // day 12 morning
+  const patchBeds = [];
+  gardenerMorning(state, { holdBasket: true });
+  let pumpkins = 0;
+  for (let i = 0; i < state.beds.length && pumpkins < 5; i++) {
+    if (directedPlant(state, i, 3)) {
+      patchBeds.push(i);
+      pumpkins++;
+    }
+  }
+  endDay(state);
+  runDays(state, 5, { holdBasket: true, keepBeds: patchBeds }); // day 18, Autumn
+  const frontFirst = [14, 15, 13, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
+  const focus = frontFirst.find((i) => isPrimeRipe(state.beds[i].crop))
+    ?? frontFirst.find((i) => isRipe(state.beds[i].crop)) ?? 14;
+  // the lifted bed stands at least two columns from the gardener, so
+  // its float never prints over the harvest basket in hand
+  const ripeBeds = state.beds.map((b, i) => i).filter((i) => isRipe(state.beds[i].crop));
+  const lift = ripeBeds.find((i) => i >= 12 && Math.abs((i % 6) - (focus % 6)) >= 2)
+    ?? ripeBeds.find((i) => i >= 6 && i < 12)
+    ?? ripeBeds.find((i) => i !== focus);
+  if (lift !== undefined) {
+    const res = harvestBed(state, lift);
+    if (res.ok) {
+      const c = bedCenter(lift);
+      const fy = Math.max(112, bedRect(lift).y - 24);
+      if (res.prime) {
+        addFloat(fx, c.x, fy, `+1 ★ PRIME ${CROPS[res.type].name}`, '#ffec9e', 21);
+        spawnPrimeSparkles(fx, c.x, c.y - 8, 16);
+      } else {
+        addFloat(fx, c.x, fy, `+1 ${CROPS[res.type].name}`, '#ffec9e', 21);
+        spawnSparkles(fx, c.x, c.y - 8, 10);
+      }
+    }
+  }
   for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order); tries++) {
     state.order = rollOrder(state);
   }
   state.order2 = rollSecondOrder(state);
-  for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order2); tries++) {
-    state.order2 = rollSecondOrder(state);
+  const delivered = deliverOrder(state);
+  if (delivered && delivered.ok) {
+    addFloat(fx, 1136, 500, `ORDER delivered +${delivered.value}`, '#ffec9e', 20);
   }
+  gardenerPlant(state);
+  gardenerWater(state);
+  refillCan(state);
   restockPouch(state);
-  const frontFirst = [14, 15, 13, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
-  const target = frontFirst.find((i) => growthStage(state.beds[i].crop) === 2)
-    ?? frontFirst.find((i) => growthStage(state.beds[i].crop) === 3)
-    ?? frontFirst.find((i) => state.beds[i].crop)
-    ?? 14;
-  aimCanAtBed(state, fx, target);
+  state.tool = 'harvest';
+  const c = bedCenter(focus);
+  state.mouse.x = c.x;
+  state.mouse.y = c.y;
+  state.lastBed = focus;
   clearBanner(state);
 }
 
@@ -348,11 +384,11 @@ function stageWinter(state, fx) {
   // the fence band over the snowy beds.
   runDays(state, 25); // day 26 morning
   gardenerMorning(state, { holdBasket: true });
+  // radishes go on the middle front beds first, so the gardener pours
+  // from the path with garden on both sides, never clipped at the edge
   let radishes = 0;
-  for (let i = 12; i < state.beds.length && radishes < 3; i++) {
-    if (directedPlant(state, i, 0)) radishes++;
-  }
-  for (let i = 0; i < state.beds.length && radishes < 3; i++) {
+  for (const i of [14, 15, 13, 16, 12, 17, 8, 7, 9, 10, 6, 11]) {
+    if (radishes >= 3) break;
     if (directedPlant(state, i, 0)) radishes++;
   }
   endDay(state); // day 27
@@ -399,7 +435,7 @@ export function stageScene(state, fx, scene) {
   state.screen = 'play';
   if (scene === 'cover') stageCover(state, fx);
   else if (scene === 'spring') stageSpring(state, fx);
-  else if (scene === 'summer') stageSummer(state, fx);
+  else if (scene === 'autumn') stageAutumn(state, fx);
   else if (scene === 'winter') stageWinter(state, fx);
   else if (scene === 'year') stageYear(state);
   state.shotFx = scene;

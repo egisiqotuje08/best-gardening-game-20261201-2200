@@ -1,6 +1,6 @@
 // main.js — boot and heartbeat: build the year, wire mouse and keyboard to
 // input.js, advance the feedback effects, and paint with render.js. With a
-// ?shot=cover|spring|summer|winter|year parameter the scripted gardener in
+// ?shot=cover|spring|autumn|winter|year parameter the scripted gardener in
 // shots.js stages that scene first and the frame is held still for the
 // camera; the staged state is published for play-testing tools.
 

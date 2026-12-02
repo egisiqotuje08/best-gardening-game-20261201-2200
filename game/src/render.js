@@ -31,7 +31,7 @@ export function pouchRowRect(i) {
 
 export function pouchBuyRect(i) {
   const r = pouchRowRect(i);
-  return { x: r.x + r.w - 56, y: r.y + 33, w: 52, h: 23 };
+  return { x: r.x + r.w - 60, y: r.y + 37, w: 54, h: 17 };
 }
 
 export function sellRect() {
@@ -622,10 +622,32 @@ function drawBed(ctx, state, index) {
   // tired beds washed pale and cracked even when wet
   if (bed.soil === 'rich') {
     ctx.fillStyle = 'rgba(255,207,63,0.65)';
-    for (const [fx2, fy2] of [[r.x + 30, r.y + 34], [r.x + 96, r.y + 52], [r.x + 150, r.y + 38], [r.x + 66, r.y + 96], [r.x + 130, r.y + 100], [r.x + 172, r.y + 74], [r.x + 44, r.y + 70]]) {
+    for (const [fx2, fy2] of [[r.x + 96, r.y + 52], [r.x + 66, r.y + 96], [r.x + 130, r.y + 100]]) {
       ctx.beginPath();
       ctx.arc(fx2, fy2, 2.8, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // gold sparkles in the soil corners: rich earth glitters, and the
+    // legend under the garden log names the sparkle once for all beds
+    for (const [sx, sy, ss] of [[r.x + 20, r.y + 36, 7], [r.x + 176, r.y + 34, 6], [r.x + 22, r.y + 82, 5.5], [r.x + 174, r.y + 84, 6.5]]) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.fillStyle = '#ffcf3f';
+      ctx.strokeStyle = '#c9930a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -ss);
+      ctx.lineTo(ss * 0.26, -ss * 0.26);
+      ctx.lineTo(ss, 0);
+      ctx.lineTo(ss * 0.26, ss * 0.26);
+      ctx.lineTo(0, ss);
+      ctx.lineTo(-ss * 0.26, ss * 0.26);
+      ctx.lineTo(-ss, 0);
+      ctx.lineTo(-ss * 0.26, -ss * 0.26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
   } else if (bed.soil === 'tired') {
     ctx.fillStyle = 'rgba(205,192,160,0.35)';
@@ -712,24 +734,20 @@ function drawBed(ctx, state, index) {
     text(ctx, line, r.x + r.w / 2, r.y + 66, size, '#fff6df', 'center', true);
   }
 
-  // moisture drops at the top-right, at most three: filled blue for water
-  // held in the soil, which the soil colour already shows at a glance
-  for (let i = 0; i < 3; i++) {
-    const px = r.x + r.w - 14 - i * 17;
-    const py = r.y + 14;
+  // moisture drops at the top-right: only the water actually held is
+  // drawn, filled blue drops tucked into the corner clear of the name
+  // tag — no empty ghost ovals that read as stray zeros at thumbnail
+  // size, and dry soil already shows in the pale earth below
+  for (let i = 0; i < bed.moisture; i++) {
+    const px = r.x + r.w - 11 - i * 15;
+    const py = r.y + 13;
     ctx.beginPath();
-    ctx.ellipse(px, py, 5, 7.2, 0, 0, Math.PI * 2);
-    if (i < bed.moisture) {
-      ctx.fillStyle = COLORS.water;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(51,36,26,0.4)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = 'rgba(255,246,223,0.8)';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-    }
+    ctx.ellipse(px, py, 4.2, 6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.water;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(51,36,26,0.4)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
   }
 
   if (isRipe(bed.crop)) {
@@ -1166,7 +1184,9 @@ function drawButterflies(ctx, state) {
   // two butterflies on bounded loops over the plant rows, kept below the
   // name tags and clear of the RIPE badges: the purple one works the
   // top row's plants, the blue one the middle row's lower plants
-  const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  // screenshot staging holds the butterflies at one posed instant over
+  // the plants, never parked on a name tag or RIPE badge
+  const t = state.shotFx ? 6.5 : (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
   const flapA = 0.5 + 0.5 * Math.sin(t * 13);
   const flapB = 0.5 + 0.5 * Math.sin(t * 11 + 2);
   drawButterfly(ctx, 340 + Math.sin(t * 0.7) * 58, 222 + Math.sin(t * 1.3 + 1) * 16, '#9b59d0', '#4a2c7a', flapA, Math.cos(t * 0.7) * 0.25);
@@ -1279,41 +1299,31 @@ function drawPouch(ctx, state) {
     roundRect(ctx, r.x + 3, r.y + 6, 5, r.h - 12, 2.5);
     ctx.fill();
     ctx.restore();
-    drawCropIcon(ctx, i, r.x + 30, r.y + 32, 0.95);
+    drawCropIcon(ctx, i, r.x + 29, r.y + 29, 0.9);
     if (star) {
       ctx.save();
       ctx.fillStyle = COLORS.gold;
       ctx.strokeStyle = '#7a5200';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(r.x + 30, r.y + 10, 8.5, 0, Math.PI * 2);
+      ctx.arc(r.x + 29, r.y + 9, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      text(ctx, '★', r.x + 30, r.y + 10.5, 11, '#7a5200', 'center', true);
+      text(ctx, '★', r.x + 29, r.y + 9.5, 11, '#7a5200', 'center', true);
       ctx.restore();
     }
-    text(ctx, `${crop.name.split(' ').pop()} ×${state.seeds[i]}`, r.x + 56, r.y + 17, 17, COLORS.ink, 'left', true);
-    // the grow schedule as one small clock-and-days mark, nothing else
-    ctx.save();
-    ctx.strokeStyle = '#8a7d63';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(r.x + 56, r.y + 42, 7, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(r.x + 56, r.y + 42);
-    ctx.lineTo(r.x + 56, r.y + 37.5);
-    ctx.moveTo(r.x + 56, r.y + 42);
-    ctx.lineTo(r.x + 59.5, r.y + 43.5);
-    ctx.stroke();
-    ctx.restore();
-    text(ctx, `${crop.growDays}d`, r.x + 66, r.y + 42, 14, '#6b5636', 'left', true);
-    drawButton(ctx, pouchBuyRect(i), `BUY ${crop.seedCost}`, { size: 13, disabled: state.coins < crop.seedCost });
+    text(ctx, `${crop.name.split(' ').pop()} ×${state.seeds[i]}`, r.x + 52, r.y + 15, 17, COLORS.ink, 'left', true);
+    // one short line carries the whole trade: days in the ground, the
+    // price it sells for today, and the season that doubles it
+    const sellLine = `${crop.growDays}d · ${priceOf(state, i)}c${star ? ' ★x2' : ` ★${SEASONS[crop.bonus].name.slice(0, 3)}`}`;
+    text(ctx, sellLine, r.x + 52, r.y + 31, 13.5, star ? '#a8561f' : '#6b5636', 'left', true);
+    drawButton(ctx, pouchBuyRect(i), `BUY ${crop.seedCost}`, { size: 12.5, disabled: state.coins < crop.seedCost });
   }
 }
 
 function drawBasket(ctx, state) {
-  dockCard(ctx, 632, DOCK_Y + 14, 268, 76, `HARVEST BASKET · ${basketCount(state)} crops`);
+  const primeTotal = state.primeBasket.reduce((a, b) => a + b, 0);
+  dockCard(ctx, 632, DOCK_Y + 14, 268, 76, `HARVEST BASKET · ${basketCount(state)} crops${primeTotal > 0 ? ` · ★${primeTotal} prime` : ''}`);
   for (let i = 0; i < CROPS.length; i++) {
     const x = 664 + i * 64;
     drawCropIcon(ctx, i, x, DOCK_Y + 51, 0.66);
@@ -1440,7 +1450,7 @@ function gardenLog(state) {
   const ripe = state.beds.filter((b) => isRipe(b.crop)).length;
   const prime = state.beds.filter((b) => isPrimeRipe(b.crop)).length;
   const dry = state.beds.filter((b) => b.crop && b.moisture === 0).length;
-  let line = `Day ${Math.min(state.day, YEAR_DAYS)} ${season} · ${today} today`;
+  let line = `Day ${Math.min(state.day, YEAR_DAYS)} ${season} · ${today}`;
   if (weatherToday(state) === 'rain') line += ' · rain waters every bed +2 tonight';
   if (ripe > 0) line += ` · ${ripe} RIPE${prime > 0 ? ` (${prime} ★PRIME)` : ''} — harvest before dusk`;
   if (dry > 0) line += ` · ${dry} thirsty`;
@@ -1461,7 +1471,7 @@ function drawGardenLog(ctx, state) {
       : state.tool === 'harvest'
         ? 'Harvest basket in hand'
         : 'Shovel in hand';
-  const legend = 'dark soil = RICH +50% · pale = TIRED · seed→sprout→leaf→flower→★ripe';
+  const legend = 'Sparkle soil = RICH +50% · cracked = TIRED · rotate families · seed→sprout→leaf→flower→★ripe';
   const logLine = `${gardenLog(state)}  ·  ${legend}`;
   ctx.save();
   ctx.font = 'bold 13px system-ui, sans-serif';
@@ -1668,7 +1678,7 @@ export function drawCanInHand(ctx, state) {
   // name tag and RIPE badge stay clear of the body
   const feetY = Math.min(552, r.y + r.h + 28);
   const gx = r.x + 62;
-  const pouring = state.tool === 'water' && (bedIndexAt(state.mouse.x, state.mouse.y) === index || state.shotFx === 'cover' || state.shotFx === 'summer' || state.shotFx === 'winter');
+  const pouring = state.tool === 'water' && (bedIndexAt(state.mouse.x, state.mouse.y) === index || state.shotFx === 'cover' || state.shotFx === 'winter');
   ctx.save();
   // hero scale: hat, face, overalls and the tool in hand read at
   // thumbnail size, the way the beds' plants do

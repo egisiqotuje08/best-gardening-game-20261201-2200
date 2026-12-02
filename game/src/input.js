@@ -54,8 +54,8 @@ export function applyToolToBed(state, fx, index) {
       spawnDroplets(fx, c.x + 11, c.y + 6, 14);
       spawnSplashRing(fx, c.x + 11, c.y + 24);
       const primePace = state.beds[index].moisture >= 3;
-      // the float rides above the can, right of the gardener's hat
-      addFloat(fx, bedRect(index).x + 212, Math.max(118, bedRect(index).y - 73), primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 20 : 23);
+      // the float rides above the pour arc, clear of can and face
+      addFloat(fx, bedRect(index).x + 172, Math.max(118, bedRect(index).y - 36), primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 19 : 22);
       sfxWater();
     } else if (res.why === 'can-empty') {
       addFloat(fx, c.x, fy, 'Can empty — refill (F)', '#ffd9a8');
