@@ -137,6 +137,7 @@ export function deliverOrderFor(state, order) {
   need -= fromBasket;
   if (need > 0) state.primeBasket[order.crop] -= need;
   order.done = true;
+  state.ordersDelivered = (state.ordersDelivered || 0) + 1;
   state.coins += pay;
   state.earned += pay;
   state.bestSale = Math.max(state.bestSale, pay);

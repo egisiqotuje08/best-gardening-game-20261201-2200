@@ -8,7 +8,7 @@ import { BED_COLS, CROPS, SHOP_ITEMS, bedRect } from './config.js';
 import { clearBed, endDay, harvestBed, plantBed, refillCan, waterBed } from './garden.js';
 import { buySeed, buyShopItem, deliverOrder, sellBasket } from './economy.js';
 import { addFloat, spawnDroplets, spawnPetalBurst, spawnPrimeSparkles, spawnSoilPuff, spawnSparkles, spawnSplashRing } from './fx.js';
-import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, shopBuyRect, startButtonRect, toolbarButtons } from './render.js';
+import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, shopBuyRect, startButtonRect, summaryButtonRect, summaryPanelRect, toolbarButtons } from './render.js';
 import { ensureAudio, sfxClick, sfxCoin, sfxDay, sfxError, sfxHarvest, sfxOrder, sfxPlant, sfxPrime, sfxRefill, sfxSeason, sfxWater } from './audio.js';
 
 function inside(r, x, y) {
@@ -140,6 +140,20 @@ export function handleClick(state, fx, x, y, hooks) {
     if (inside(playAgainRect(), x, y)) hooks.restart();
     return;
   }
+  if (state.daySummary) {
+    // the overnight summary: its button starts the new day, a click on
+    // the card itself is swallowed, and a click out in the garden both
+    // dismisses the card and lands where it was aimed
+    if (inside(summaryButtonRect(), x, y)) {
+      state.daySummary = null;
+      state.bannerT = 1;
+      sfxClick();
+      return;
+    }
+    if (inside(summaryPanelRect(), x, y)) return;
+    state.daySummary = null;
+    state.bannerT = 1;
+  }
   // pouch: buy buttons first, then the row selects the seed tool
   for (let i = 0; i < CROPS.length; i++) {
     if (inside(pouchBuyRect(i), x, y)) {
@@ -225,6 +239,14 @@ export function handleKey(state, fx, key, hooks) {
   }
   if (state.screen === 'year') {
     if (key === 'r' || key === 'R' || key === 'Enter') hooks.restart();
+    return;
+  }
+  if (state.daySummary) {
+    // any key starts the new day; E and Enter are the natural ones and
+    // must not end the fresh day before it begins
+    state.daySummary = null;
+    state.bannerT = 1;
+    sfxClick();
     return;
   }
   const k = key.toLowerCase();

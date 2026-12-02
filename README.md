@@ -17,7 +17,9 @@ beehive whose bees pollinate nearby flowers so they ripen prime sooner —
 while the two top-right beds stand under a glasshouse that ignores the
 winter slowdown. The bed inspector spells out growth, moisture,
 soil and prime progress for the bed under your cursor, the garden log
-narrates the day, and a goal bar tracks the year's earnings toward grade
+narrates the day, every night closes with a clean day-end summary —
+coins earned, crops harvested, orders delivered, and tomorrow's weather
+and star crops — and a goal bar tracks the year's earnings toward grade
 S. Fill the daily market orders — a main order and a smaller second
 order for a different crop — sell the basket when the price is right,
 and finish the year rich.
@@ -50,8 +52,8 @@ screen, so every watering decision is a small wager on the nights ahead.
 
 Two systems reward planning. Soil rotation: radish is a ROOT, tomato a
 FRUIT, melon and pumpkin VINEs — plant a different family than the bed
-last fed and the soil turns RICH (+50% growth, badged on the bed); repeat
-the family and it turns TIRED (half speed). Prime harvests: a crop that
+last fed and the soil turns RICH (+50% growth, dark and gold-flecked);
+repeat the family and it turns TIRED (half speed, pale and cracked). Prime harvests: a crop that
 spends nearly every night in soil at moisture 2 or more ripens PRIME and
 sells for x1.5, gold-tagged on the bed and counted in the basket.
 

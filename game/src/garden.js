@@ -75,6 +75,14 @@ export function newGame(seed = 1) {
     lastBed: 8,
     // dusk sweep after End Day: 1 at nightfall, decaying to 0 by morning
     duskT: 0,
+    // the overnight day-end summary: totals snapshot at each day's start,
+    // so End Day can report exactly what today earned, harvested and
+    // delivered. daySummary is null while the player is gardening.
+    ordersDelivered: 0,
+    dayStartEarned: 0,
+    dayStartHarvested: 0,
+    dayStartOrders: 0,
+    daySummary: null,
   };
   state.order = rollOrder(state);
   state.order2 = rollSecondOrder(state);
@@ -233,6 +241,7 @@ export function clearBed(state, index) {
 // sprout still.
 export function endDay(state) {
   if (state.yearOver) return state;
+  const endedDay = state.day;
   const weather = WEATHER[weatherToday(state)];
   const season = seasonOfDay(state.day);
   state.beds.forEach((bed, index) => {
@@ -277,5 +286,25 @@ export function endDay(state) {
   }
   state.bannerT = 1;
   state.duskT = 1; // night falls over the garden, then morning returns
+  if (!state.yearOver) {
+    // the clean overnight summary: what today brought in, and what
+    // tomorrow asks for — weather and the season's star crops
+    const s2 = seasonOfDay(state.day);
+    state.daySummary = {
+      day: endedDay,
+      nextDay: state.day,
+      earned: state.earned - state.dayStartEarned,
+      harvested: state.harvested - state.dayStartHarvested,
+      orders: state.ordersDelivered - state.dayStartOrders,
+      weather: WEATHER[weatherToday(state)].label,
+      season: ['Spring', 'Summer', 'Autumn', 'Winter'][s2],
+      stars: CROPS.filter((c) => c.bonus === s2).map((c) => c.name.split(' ').pop()).join(' + '),
+    };
+  } else {
+    state.daySummary = null;
+  }
+  state.dayStartEarned = state.earned;
+  state.dayStartHarvested = state.harvested;
+  state.dayStartOrders = state.ordersDelivered;
   return state;
 }
