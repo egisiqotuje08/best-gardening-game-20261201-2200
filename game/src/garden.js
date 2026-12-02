@@ -14,6 +14,28 @@ export function seasonOfDay(day) {
   return Math.min(3, Math.floor((day - 1) / DAYS_PER_SEASON));
 }
 
+// The harvest schedule of one crop: the wet nights it needs in the
+// ground and the star season that doubles its price. The pouch and
+// the inspector read the schedule from here, never from raw fields.
+export function harvestSchedule(type) {
+  const crop = CROPS[type];
+  return { growDays: crop.growDays, bonusSeason: crop.bonus };
+}
+
+// Plantable now: the crop's schedule still fits inside the year, so a
+// sowing today can ripen before Day 28. The season gate (soil.js)
+// still applies to its pace — winter-gated crops grow at half speed.
+export function plantableNow(state, type) {
+  return state.day + harvestSchedule(type).growDays <= YEAR_DAYS;
+}
+
+// Moisture carry-over: the water a bed holds tonight after the day's
+// weather lands, clamped to the soil's range. What is carried over is
+// what tomorrow's crop drinks first.
+export function carryMoisture(bed, weatherMoisture) {
+  return Math.max(0, Math.min(MAX_MOISTURE, bed.moisture + weatherMoisture));
+}
+
 export function rollWeatherYear(rng) {
   // One forecast per day plus one extra so "tomorrow" always exists. Winter
   // leans frosty, summer leans dry; the forecast is what makes watering a
@@ -73,6 +95,12 @@ export function newGame(seed = 1) {
     lastBed: 8,
     // dusk sweep after End Day: 1 at nightfall, decaying to 0 by morning
     duskT: 0,
+    // the clean day-end recap: set by endDay with the finished day's
+    // harvest, earnings, wet beds and tomorrow's forecast, shown as an
+    // overlay until the player starts the next day
+    daySummary: null,
+    // counters at this morning, so the recap can diff the finished day
+    dayStart: { harvested: 0, earned: 0 },
   };
   state.order = rollOrder(state);
   state.order2 = rollSecondOrder(state);
@@ -131,6 +159,18 @@ export function isRipe(crop) {
 
 export function isPrimeRipe(crop) {
   return isRipe(crop) && isPrime(crop);
+}
+
+// Nights left on a standing crop's schedule at full pace.
+export function ripeInDays(bed) {
+  if (!bed.crop) return 0;
+  return Math.max(0, Math.ceil(harvestSchedule(bed.crop.type).growDays - bed.crop.growth));
+}
+
+// Beds that stay properly wet tonight (moisture 2 or more after the
+// weather landed): the recap's promise about tomorrow's growth.
+export function wetBedsTonight(state) {
+  return state.beds.filter((b) => b.moisture >= 2).length;
 }
 
 // Beds standing ripe right now, prime ones first: the harvest tool's
@@ -211,8 +251,10 @@ export function endDay(state) {
   if (state.yearOver) return state;
   const weather = WEATHER[weatherToday(state)];
   const season = seasonOfDay(state.day);
+  // the finishing day's orders, counted before tomorrow's are rolled
+  const ordersDone = (state.order && state.order.done ? 1 : 0) + (state.order2 && state.order2.done ? 1 : 0);
   for (const bed of state.beds) {
-    bed.moisture = Math.max(0, Math.min(MAX_MOISTURE, bed.moisture + weather.moisture));
+    bed.moisture = carryMoisture(bed, weather.moisture);
     if (!bed.crop) continue;
     const crop = bed.crop;
     if (bed.moisture > 0) {
@@ -232,7 +274,20 @@ export function endDay(state) {
     state.screen = 'year';
     state.banner = 'YEAR COMPLETE';
     state.bannerGold = true;
+    state.daySummary = null;
   } else {
+    // the day closes with a clean recap: what was harvested and earned
+    // today, how many beds stay wet tonight, and tomorrow's forecast —
+    // the overnight state the player plans the next morning from
+    state.daySummary = {
+      day: state.day - 1,
+      harvested: state.harvested - state.dayStart.harvested,
+      earned: state.earned - state.dayStart.earned,
+      orders: ordersDone,
+      wetBeds: wetBedsTonight(state),
+      tomorrow: weatherToday(state),
+    };
+    state.dayStart = { harvested: state.harvested, earned: state.earned };
     state.order = rollOrder(state);
     state.order2 = rollSecondOrder(state);
     const s = seasonOfDay(state.day);

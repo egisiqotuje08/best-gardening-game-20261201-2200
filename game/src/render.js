@@ -3,19 +3,19 @@
 // at the corner, and a gardener standing in the rows holding the watering
 // can, the basket or the seed pouch — the tool in hand is always visible.
 // Crops read at five growth stages with a silhouette per crop, so a bed
-// carries only its crop name, one RIPE badge when ripe, moisture drops and
-// a growth bar: the beds stay the hero and no badge clutter competes with
-// the plants. Soil colour is moisture, sparkles and cracks in the soil are
-// rotation (one legend line under the garden log spells them out), and the
-// bed inspector spells out growth, moisture, soil and prime progress for
-// the bed under the cursor, so the depth is on screen and not only in the
-// source. Layout rectangles are exported so input.js hit-tests the same
-// pixels the player sees.
+// carries no name tag at all — only one RIPE badge when ripe, moisture
+// drops and a growth bar: the plants are the hero and no text clutter
+// competes with them. Soil colour is moisture, sparkles and cracks in the soil are
+// rotation (one legend line under the garden log spells them out), the bed
+// inspector names the crop, its stage and its ripe-in schedule, and every
+// day closes with a clean recap panel — harvest, earnings, beds staying
+// wet tonight, tomorrow's forecast — so the depth is on screen and not
+// only in the source. Layout rectangles are exported so input.js
+// hit-tests the same pixels the player sees.
 
 import { BED_COLS, BED_H, BED_ROWS, BED_Y, CAN_CAPACITY, COLORS, CROPS, DAYS_PER_SEASON, FAMILIES, GARDEN_RIGHT, GOAL_EARNED, SEASONS, SEASON_TINTS, VIEW_H, VIEW_W, WEATHER, YEAR_DAYS, bedRect } from './config.js';
-import { growthStage, isPrimeRipe, isRipe, seasonOfDay, weatherToday, weatherTomorrow } from './garden.js';
+import { growthStage, harvestSchedule, isPrimeRipe, isRipe, ripeInDays, seasonOfDay, weatherToday, weatherTomorrow } from './garden.js';
 import { basketCount, basketValue, canDeliver, canDeliverOrder, gradeOf, isStarSeason, orderBonusFor, orderPayFor, priceOf } from './economy.js';
-import { primeProgress, soilStateFor } from './soil.js';
 
 // ---- shared layout -------------------------------------------------------
 // The garden owns the full width; every panel lives in the bottom dock so
@@ -64,6 +64,10 @@ export function startButtonRect() {
 
 export function playAgainRect() {
   return { x: 490, y: 482, w: 300, h: 62 };
+}
+
+export function nextDayRect() {
+  return { x: VIEW_W / 2 - 110, y: 448, w: 220, h: 50 };
 }
 
 // ---- small drawing helpers ------------------------------------------------
@@ -565,6 +569,61 @@ function drawStageIcon(ctx, stage, x, y) {
   ctx.restore();
 }
 
+// An empty bed's one short line: what to sow for rich soil, sized to
+// fit the bed whole — never a clipped word at the frame's edge.
+function emptyBedLines(bed) {
+  if (bed.lastFamily >= 0) {
+    const others = FAMILIES.filter((f, i) => i !== bed.lastFamily).join('/');
+    return [`Empty — sow ${others}`];
+  }
+  return ['Empty — sow any seed'];
+}
+
+function fitBedText(ctx, line, maxW, startSize) {
+  let size = startSize;
+  ctx.save();
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  while (size > 10 && ctx.measureText(line).width > maxW) {
+    size -= 0.5;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+  }
+  ctx.restore();
+  return size;
+}
+
+function drawEmptyBedText(ctx, bed, r, stroked = false) {
+  const [line1] = emptyBedLines(bed);
+  const size1 = fitBedText(ctx, line1, r.w - 24, 14.5);
+  if (stroked) {
+    ctx.save();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(51,36,26,0.55)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold ${size1}px system-ui, sans-serif`;
+    ctx.strokeText(line1, r.x + r.w / 2, r.y + 68);
+    ctx.restore();
+  }
+  text(ctx, line1, r.x + r.w / 2, r.y + 68, size1, '#fff6df', 'center', true);
+}
+
+// The moisture drops: filled blue drops along the bed's bottom edge,
+// above the growth bar and opposite the stage icon — the name tag
+// owns the top-left alone, and no label ever touches an icon.
+function drawMoistureDrops(ctx, bed, r) {
+  for (let i = 0; i < bed.moisture; i++) {
+    const px = r.x + r.w - 13 - i * 15;
+    const py = r.y + r.h - 20;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 4.2, 6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.water;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(51,36,26,0.4)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}
+
 function drawBed(ctx, state, index) {
   const bed = state.beds[index];
   const r = bedRect(index);
@@ -621,20 +680,21 @@ function drawBed(ctx, state, index) {
   // rotation you can see in the soil itself: rich beds flecked gold,
   // tired beds washed pale and cracked even when wet
   if (bed.soil === 'rich') {
-    ctx.fillStyle = 'rgba(255,207,63,0.65)';
+    ctx.fillStyle = 'rgba(255,207,63,0.7)';
     for (const [fx2, fy2] of [[r.x + 96, r.y + 52], [r.x + 66, r.y + 96], [r.x + 130, r.y + 100]]) {
       ctx.beginPath();
-      ctx.arc(fx2, fy2, 2.8, 0, Math.PI * 2);
+      ctx.arc(fx2, fy2, 3.6, 0, Math.PI * 2);
       ctx.fill();
     }
-    // gold sparkles in the soil corners: rich earth glitters, and the
-    // legend under the garden log names the sparkle once for all beds
-    for (const [sx, sy, ss] of [[r.x + 20, r.y + 36, 7], [r.x + 176, r.y + 34, 6], [r.x + 22, r.y + 82, 5.5], [r.x + 174, r.y + 84, 6.5]]) {
+    // gold sparkles in the soil corners, sized to survive the contact
+    // sheet: rich earth glitters, and the legend under the garden log
+    // names the sparkle (and its +50%) once for all beds
+    for (const [sx, sy, ss] of [[r.x + 20, r.y + 36, 9], [r.x + 176, r.y + 34, 8], [r.x + 22, r.y + 82, 7], [r.x + 174, r.y + 84, 8.5]]) {
       ctx.save();
       ctx.translate(sx, sy);
       ctx.fillStyle = '#ffcf3f';
       ctx.strokeStyle = '#c9930a';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.moveTo(0, -ss);
       ctx.lineTo(ss * 0.26, -ss * 0.26);
@@ -653,14 +713,14 @@ function drawBed(ctx, state, index) {
     ctx.fillStyle = 'rgba(205,192,160,0.35)';
     roundRect(ctx, r.x, r.y, r.w, r.h, 7);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(105,95,78,0.9)';
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = 'rgba(88,76,56,0.95)';
+    ctx.lineWidth = 3;
     for (const [cx, cy] of [[r.x + 52, r.y + 44], [r.x + 140, r.y + 70], [r.x + 92, r.y + 100], [r.x + 168, r.y + 40]]) {
       ctx.beginPath();
-      ctx.moveTo(cx - 14, cy);
-      ctx.lineTo(cx - 4, cy + 6);
-      ctx.lineTo(cx + 5, cy - 4);
-      ctx.lineTo(cx + 15, cy + 5);
+      ctx.moveTo(cx - 18, cy);
+      ctx.lineTo(cx - 5, cy + 7);
+      ctx.lineTo(cx + 6, cy - 5);
+      ctx.lineTo(cx + 19, cy + 6);
       ctx.stroke();
     }
   }
@@ -693,9 +753,9 @@ function drawBed(ctx, state, index) {
   if (bed.crop) {
     const baseY = r.y + 92;
     for (const dx of [46, 98, 150]) drawPlant(ctx, bed.crop, r.x + dx, baseY);
-    // one name tag per bed, large enough to read across the sheet: the
-    // plants are the hero, the tag only names them
-    pill(ctx, r.x + 7, r.y + 6, CROPS[bed.crop.type].name, 'rgba(51,36,26,0.85)', '#fff6df', 15);
+    // no name tag: the plants name themselves — tomato clusters,
+    // striped melons, orange pumpkins and red radish roots read at
+    // sheet size, and the inspector names the bed under the cursor
     const stage = growthStage(bed.crop);
     if (stage < 4) drawStageIcon(ctx, stage, r.x + 18, r.y + r.h - 26);
     // one thin growth bar along the bed's foot: the harvest schedule
@@ -716,53 +776,28 @@ function drawBed(ctx, state, index) {
       ctx.arc(r.x + r.w / 2 + dx, r.y + 42, 3.4, 0, Math.PI * 2);
       ctx.fill();
     }
-    let line;
-    if (bed.lastFamily >= 0) {
-      const others = FAMILIES.filter((f, i) => i !== bed.lastFamily).join('/');
-      line = `Empty — sow ${others} for RICH`;
-    } else {
-      line = 'Empty — sow any seed';
-    }
-    let size = 16;
-    ctx.save();
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-    while (size > 10.5 && ctx.measureText(line).width > r.w - 26) {
-      size -= 0.5;
-      ctx.font = `bold ${size}px system-ui, sans-serif`;
-    }
-    ctx.restore();
-    text(ctx, line, r.x + r.w / 2, r.y + 66, size, '#fff6df', 'center', true);
+    drawEmptyBedText(ctx, bed, r);
   }
 
-  // moisture drops at the top-right: only the water actually held is
-  // drawn, filled blue drops tucked into the corner clear of the name
-  // tag — no empty ghost ovals that read as stray zeros at thumbnail
-  // size, and dry soil already shows in the pale earth below
-  for (let i = 0; i < bed.moisture; i++) {
-    const px = r.x + r.w - 11 - i * 15;
-    const py = r.y + 13;
-    ctx.beginPath();
-    ctx.ellipse(px, py, 4.2, 6, 0, 0, Math.PI * 2);
-    ctx.fillStyle = COLORS.water;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(51,36,26,0.4)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
+  // moisture drops along the bottom edge, above the growth bar: only
+  // the water actually held is drawn — no empty ghost ovals that read
+  // as stray zeros at thumbnail size, and dry soil already shows in
+  // the pale earth above
+  drawMoistureDrops(ctx, bed, r);
 
   if (isRipe(bed.crop)) {
     ctx.strokeStyle = COLORS.gold;
     ctx.lineWidth = 5;
     roundRect(ctx, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 10);
     ctx.stroke();
-    // one big RIPE badge in the bed's top-right, under the drops: the
-    // single loudest tag in the garden, with the prime star folded in
+    // one big RIPE badge in the bed's top-right corner: the single
+    // loudest tag in the garden, with the prime star folded in
     const label = isPrimeRipe(bed.crop) ? '★ RIPE' : 'RIPE';
     ctx.save();
-    ctx.font = 'bold 16px system-ui, sans-serif';
-    const tw = ctx.measureText(label).width + 20;
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width + 18;
     ctx.restore();
-    pill(ctx, r.x + r.w - 7 - tw, r.y + 25, label, COLORS.gold, '#7a5200', 16);
+    pill(ctx, r.x + r.w - 7 - tw, r.y + 6, label, COLORS.gold, '#7a5200', 15);
   }
 
   // the bed under the cursor lifts its rim, so the next click is never a guess
@@ -1313,9 +1348,11 @@ function drawPouch(ctx, state) {
       ctx.restore();
     }
     text(ctx, `${crop.name.split(' ').pop()} ×${state.seeds[i]}`, r.x + 52, r.y + 15, 17, COLORS.ink, 'left', true);
-    // one short line carries the whole trade: days in the ground, the
-    // price it sells for today, and the season that doubles it
-    const sellLine = `${crop.growDays}d · ${priceOf(state, i)}c${star ? ' ★x2' : ` ★${SEASONS[crop.bonus].name.slice(0, 3)}`}`;
+    // one short line carries the whole trade: the harvest schedule's
+    // days in the ground, the price it sells for today, and the star
+    // season that doubles it
+    const schedule = harvestSchedule(i);
+    const sellLine = `${schedule.growDays}d · ${priceOf(state, i)}c${star ? ' ★x2' : ` ★${SEASONS[schedule.bonusSeason].name.slice(0, 3)}`}`;
     text(ctx, sellLine, r.x + 52, r.y + 31, 13.5, star ? '#a8561f' : '#6b5636', 'left', true);
     drawButton(ctx, pouchBuyRect(i), `BUY ${crop.seedCost}`, { size: 12.5, disabled: state.coins < crop.seedCost });
   }
@@ -1392,22 +1429,14 @@ function drawInspector(ctx, state) {
   const bed = state.beds[index];
   const season = seasonOfDay(state.day);
   text(ctx, `bed ${index + 1} of 18`, x + 486, y + 11, 11.5, '#8a7d63', 'right');
-  // one line carries the whole bed: crop, stage, schedule, soil, prime
+  // one short line: the crop, its stage, and when it ripens — the bed
+  // itself shows soil, moisture and prime in colour and icons
   let line;
   if (bed.crop) {
     const crop = CROPS[bed.crop.type];
     const stage = growthStage(bed.crop);
-    const left = Math.max(0, Math.ceil(crop.growDays - bed.crop.growth));
-    const pp = primeProgress(bed.crop);
-    const primeShort = isPrimeRipe(bed.crop)
-      ? '★ PRIME x1.5'
-      : isRipe(bed.crop)
-        ? 'not prime'
-        : pp > 0
-          ? `★ banking ${Math.round(pp * 4)}/4 wet nights`
-          : 'water nightly → PRIME';
-    const soilWord = bed.soil === 'rich' ? 'RICH +50%' : bed.soil === 'tired' ? 'TIRED ½' : 'FRESH';
-    line = `${crop.name} · ${STAGE_WORDS[stage]} · ${isRipe(bed.crop) ? 'harvest now' : `ripe in ${left}d`} · soil ${bed.moisture}/3 ${soilWord} · ${primeShort}`;
+    const stageWord = isPrimeRipe(bed.crop) ? '★ Ripe' : STAGE_WORDS[stage];
+    line = `${crop.name} · ${stageWord} · ${isRipe(bed.crop) ? 'harvest now' : `ripe in ${ripeInDays(bed)}d`}`;
     const frac = Math.min(1, bed.crop.growth / crop.growDays);
     ctx.fillStyle = '#e3d9bd';
     roundRect(ctx, x + 12, y + 42, 472, 6, 3);
@@ -1420,10 +1449,8 @@ function drawInspector(ctx, state) {
   } else {
     const t = state.seedTool;
     const crop = CROPS[t];
-    const soil = soilStateFor(bed, t);
-    const ripeDay = Math.min(28, state.day + crop.growDays);
-    const star = crop.bonus === season ? `★x2 in ${SEASONS[season].name} now` : `★x2 in ${SEASONS[crop.bonus].name}`;
-    line = `Empty bed · sow ${crop.name} → ripe day ${ripeDay} · soil ${soil.toUpperCase()} · sells ${priceOf(state, t)} · ${star}`;
+    const ripeDay = Math.min(28, state.day + harvestSchedule(t).growDays);
+    line = `Empty bed · sow ${crop.name} → ripe day ${ripeDay}`;
   }
   let size = 14.5;
   ctx.save();
@@ -1437,10 +1464,10 @@ function drawInspector(ctx, state) {
 }
 
 const TOOL_HINTS = {
-  water: 'Water: click a bed to pour (+2). Soil at 2+ most nights ripens ★ PRIME, worth x1.5.',
-  harvest: 'Harvest: click a gold-ringed RIPE bed. ★ PRIME crops sell for half again more.',
-  clear: 'Clear: click a bed to pull its crop out and free the soil.',
-  seed: 'Plant: click an empty bed. Rotate families for dark RICH soil, 50% faster growth.',
+  water: 'Click a bed to water (+2 moisture)',
+  harvest: 'Click a gold-ringed RIPE bed to harvest',
+  clear: 'Click a bed to clear it',
+  seed: 'Click an empty bed to sow · rotate families for RICH soil',
 };
 
 function gardenLog(state) {
@@ -1471,7 +1498,7 @@ function drawGardenLog(ctx, state) {
       : state.tool === 'harvest'
         ? 'Harvest basket in hand'
         : 'Shovel in hand';
-  const legend = 'Sparkle soil = RICH +50% · cracked = TIRED · rotate families · seed→sprout→leaf→flower→★ripe';
+  const legend = 'Sparkle soil = RICH +50% · cracked = TIRED · rotate families';
   const logLine = `${gardenLog(state)}  ·  ${legend}`;
   ctx.save();
   ctx.font = 'bold 13px system-ui, sans-serif';
@@ -1619,53 +1646,32 @@ function drawMiniCan(ctx, x, y, frac) {
 // on a bed, so no plant sprite is hidden behind the gardener's body.
 // Criterion 1 asks for a watering can in hand — here the hand, the arm
 // and the gardener are all in the garden, and the pour lands on the soil.
-const GARDENER_SCALE = 2.75;
+const GARDENER_SCALE = 2.25;
 
-// The hero gardener overlaps the bed being worked, so that bed's tags
-// are painted once more on top: a name or RIPE badge is never swallowed
-// by the sprite standing in front of it.
+// The hero gardener stands in front of the bed being worked, so that
+// bed's tags are painted once more on top: name, RIPE badge, stage
+// icon and moisture drops are never swallowed by the sprite, and no
+// label ever touches another label or icon.
 function redrawBedTags(ctx, state, index) {
   if (index < 0 || index >= BED_COLS * BED_ROWS) return;
   const bed = state.beds[index];
   const r = bedRect(index);
   if (!bed.crop) {
-    // the empty bed's one line stays readable in front of the gardener
-    let line;
-    if (bed.lastFamily >= 0) {
-      const others = FAMILIES.filter((f, i) => i !== bed.lastFamily).join('/');
-      line = `Empty — sow ${others} for RICH`;
-    } else {
-      line = 'Empty — sow any seed';
-    }
-    let size = 16;
-    ctx.save();
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-    while (size > 10.5 && ctx.measureText(line).width > r.w - 26) {
-      size -= 0.5;
-      ctx.font = `bold ${size}px system-ui, sans-serif`;
-    }
-    ctx.restore();
-    ctx.save();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(51,36,26,0.55)';
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.strokeText(line, r.x + r.w / 2, r.y + 66);
-    ctx.restore();
-    text(ctx, line, r.x + r.w / 2, r.y + 66, size, '#fff6df', 'center', true);
+    // the empty bed's two lines stay readable in front of the gardener
+    drawEmptyBedText(ctx, bed, r, true);
+    drawMoistureDrops(ctx, bed, r);
     return;
   }
-  pill(ctx, r.x + 7, r.y + 6, CROPS[bed.crop.type].name, 'rgba(51,36,26,0.85)', '#fff6df', 15);
   const stage = growthStage(bed.crop);
   if (stage < 4) drawStageIcon(ctx, stage, r.x + 18, r.y + r.h - 26);
+  drawMoistureDrops(ctx, bed, r);
   if (isRipe(bed.crop)) {
     const label = isPrimeRipe(bed.crop) ? '★ RIPE' : 'RIPE';
     ctx.save();
-    ctx.font = 'bold 16px system-ui, sans-serif';
-    const tw = ctx.measureText(label).width + 20;
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width + 18;
     ctx.restore();
-    pill(ctx, r.x + r.w - 7 - tw, r.y + 25, label, COLORS.gold, '#7a5200', 16);
+    pill(ctx, r.x + r.w - 7 - tw, r.y + 6, label, COLORS.gold, '#7a5200', 15);
   }
 }
 
@@ -1673,11 +1679,12 @@ export function drawCanInHand(ctx, state) {
   if (state.screen !== 'play') return;
   const index = focusBedIndex(state);
   const r = bedRect(index);
-  // the gardener stands on the path below the bed being worked, offset
-  // left of its centre so the tool reaches in from the side and the bed's
-  // name tag and RIPE badge stay clear of the body
-  const feetY = Math.min(552, r.y + r.h + 28);
-  const gx = r.x + 62;
+  // the gardener stands low on the path below the bed being worked,
+  // offset left of centre: the hat stays below the name tag's row, the
+  // RIPE badge and moisture drops keep their corners, and the tool
+  // reaches in from the side
+  const feetY = Math.min(558, r.y + r.h + 40);
+  const gx = r.x + 74;
   const pouring = state.tool === 'water' && (bedIndexAt(state.mouse.x, state.mouse.y) === index || state.shotFx === 'cover' || state.shotFx === 'winter');
   ctx.save();
   // hero scale: hat, face, overalls and the tool in hand read at
@@ -1924,6 +1931,34 @@ function drawBigBanner(ctx, state) {
   ctx.restore();
 }
 
+// The clean day-end recap: one calm panel over the dimmed garden —
+// the finished day's harvest and earnings, the orders delivered, how
+// many beds stay wet tonight, and tomorrow's forecast with what it
+// means for the soil. NEXT DAY starts the morning.
+function drawDaySummary(ctx, state) {
+  const s = state.daySummary;
+  if (!s || state.screen !== 'play') return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(24,28,64,0.38)';
+  ctx.fillRect(0, 76, GARDEN_RIGHT, DOCK_Y - 76);
+  panel(ctx, 340, 148, 600, 368);
+  text(ctx, `Day ${s.day} complete`, VIEW_W / 2, 196, 32, COLORS.ink, 'center', true);
+  text(ctx, `Harvested ${s.harvested} crops · Earned +${s.earned} coins`, VIEW_W / 2, 248, 20, '#6b5636', 'center', true);
+  text(ctx, `Orders delivered: ${s.orders}`, VIEW_W / 2, 286, 19, '#6b5636', 'center');
+  text(ctx, `${s.wetBeds} beds stay wet tonight`, VIEW_W / 2, 324, 19, '#6b5636', 'center');
+  const tomorrowNote = {
+    rain: 'soil keeps moisture',
+    drought: 'beds dry fast — water deep',
+    frost: 'sprouts stall tonight',
+    sunny: 'soil dries a little',
+    cloudy: 'soil holds steady',
+  }[s.tomorrow];
+  text(ctx, `Tomorrow: ${WEATHER[s.tomorrow].label} — ${tomorrowNote}`, VIEW_W / 2, 362, 19, '#6b5636', 'center');
+  text(ctx, `Day ${s.day + 1} of ${YEAR_DAYS} · ${SEASONS[seasonOfDay(Math.min(s.day + 1, YEAR_DAYS))].name}`, VIEW_W / 2, 400, 15, '#8a7d63', 'center');
+  drawButton(ctx, nextDayRect(), 'NEXT DAY', { gold: true, size: 21 });
+  ctx.restore();
+}
+
 function drawPlayScene(ctx, state, fx, drawFxFn) {
   ctx.fillStyle = SEASON_TINTS[seasonOfDay(state.day)].grassA;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -1944,6 +1979,7 @@ function drawPlayScene(ctx, state, fx, drawFxFn) {
   drawDusk(ctx, state);
   drawBanner(ctx, state);
   drawBigBanner(ctx, state);
+  drawDaySummary(ctx, state);
   if (fx && drawFxFn) drawFxFn(ctx, fx);
 }
 

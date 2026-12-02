@@ -25,11 +25,21 @@ export function soilGrowthFactor(soil) {
   return 1;
 }
 
-// One night of growth for a crop standing in wet soil: the season sets the
-// pace (winter halves everything but radishes), the soil bends it.
+// The season gate on one crop: winter halves the growth pace of
+// everything but radishes, and the crop's star season doubles its
+// price. Sowing is never refused — the gate is what makes timing a
+// choice: plantable now, but winter-gated crops crawl until spring.
+export function seasonGate(type, season) {
+  return {
+    pace: season === 3 && type !== 0 ? 0.5 : 1,
+    star: CROPS[type].bonus === season,
+  };
+}
+
+// One night of growth for a crop standing in wet soil: the season gate
+// sets the pace, the soil bends it.
 export function growthStepFor(bed, season) {
-  const base = season === 3 && bed.crop.type !== 0 ? 0.5 : 1;
-  return base * soilGrowthFactor(bed.soil);
+  return seasonGate(bed.crop.type, season).pace * soilGrowthFactor(bed.soil);
 }
 
 // A night counts toward prime when the soil the crop drinks from is at

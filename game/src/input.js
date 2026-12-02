@@ -8,7 +8,7 @@ import { BED_COLS, CROPS, bedRect } from './config.js';
 import { clearBed, endDay, harvestBed, plantBed, refillCan, waterBed } from './garden.js';
 import { buySeed, deliverOrder, sellBasket } from './economy.js';
 import { addFloat, spawnDroplets, spawnPetalBurst, spawnPrimeSparkles, spawnSoilPuff, spawnSparkles, spawnSplashRing } from './fx.js';
-import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, startButtonRect, toolbarButtons } from './render.js';
+import { deliverRect, nextDayRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, startButtonRect, toolbarButtons } from './render.js';
 import { ensureAudio, sfxClick, sfxCoin, sfxDay, sfxError, sfxHarvest, sfxOrder, sfxPlant, sfxPrime, sfxRefill, sfxSeason, sfxWater } from './audio.js';
 
 function inside(r, x, y) {
@@ -141,6 +141,14 @@ export function handleClick(state, fx, x, y, hooks) {
     if (inside(playAgainRect(), x, y)) hooks.restart();
     return;
   }
+  // the day-end recap owns the screen until NEXT DAY starts the morning
+  if (state.daySummary) {
+    if (inside(nextDayRect(), x, y)) {
+      state.daySummary = null;
+      sfxClick();
+    }
+    return;
+  }
   // pouch: buy buttons first, then the row selects the seed tool
   for (let i = 0; i < CROPS.length; i++) {
     if (inside(pouchBuyRect(i), x, y)) {
@@ -201,6 +209,14 @@ export function handleKey(state, fx, key, hooks) {
     return;
   }
   const k = key.toLowerCase();
+  // the recap waits for one key: E or Enter starts the next day
+  if (state.daySummary) {
+    if (k === 'e' || key === 'Enter' || key === ' ') {
+      state.daySummary = null;
+      sfxClick();
+    }
+    return;
+  }
   if (k >= '1' && k <= '4') {
     state.tool = 'seed';
     state.seedTool = Number(k) - 1;

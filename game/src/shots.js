@@ -7,10 +7,10 @@
 // economy.js call a player could make.
 
 import { CROPS, YEAR_DAYS, bedRect } from './config.js';
-import { clearBed, endDay, growthStage, harvestBed, isPrimeRipe, isRipe, newGame, plantBed, refillCan, rollOrder, rollSecondOrder, seasonOfDay, waterBed, weatherToday } from './garden.js';
+import { clearBed, endDay, growthStage, harvestBed, isPrimeRipe, isRipe, newGame, plantBed, plantableNow, refillCan, rollOrder, rollSecondOrder, seasonOfDay, waterBed } from './garden.js';
 import { basketValue, buySeed, canDeliver, canDeliverOrder, deliverOrder, gradeOf, sellBasket } from './economy.js';
 import { soilStateFor } from './soil.js';
-import { addFloat, spawnDroplets, spawnFrostSparkle, spawnPrimeSparkles, spawnSoilPuff, spawnSparkles, spawnSplashRing } from './fx.js';
+import { addFloat, spawnDroplets, spawnFrostSparkle, spawnSoilPuff, spawnSplashRing } from './fx.js';
 
 function bedCenter(index) {
   const r = bedRect(index);
@@ -46,10 +46,11 @@ function ensureSeed(state, type) {
 
 export function cropScores(state) {
   // Every crop scored by prime value at its harvest season per day in the
-  // ground; crops that cannot ripen before the year ends score -1.
+  // ground; crops whose schedule no longer fits the year (not plantable
+  // now) score -1.
   return CROPS.map((crop, t) => {
     const harvestDay = state.day + crop.growDays;
-    if (harvestDay > YEAR_DAYS) return -1;
+    if (!plantableNow(state, t)) return -1;
     const value = crop.price * (seasonOfDay(harvestDay) === crop.bonus ? 2 : 1) * 1.5;
     return value / crop.growDays - crop.seedCost * 0.04;
   });
@@ -284,23 +285,29 @@ function stageCover(state, fx) {
 }
 
 function stageSpring(state, fx) {
-  // Spring, Day 2: the year has just begun. Six beds sown yesterday are
-  // sprouts and young growth, nine more were sown this morning and show
-  // bare soil with seed dots, and three front beds still wait empty —
-  // the gardener stands there with the seed pouch in hand, mid-sowing.
-  const day1 = [[0, 1], [2, 2], [4, 3], [7, 0], [9, 1], [11, 0]];
+  // Spring, Day 2: the year has just begun, and the same beds the
+  // Summer cover will show ripe are sown here first — bed 0's tomato,
+  // bed 10's melon, bed 13's radish and the pumpkin beds 7/12/14/15
+  // all start as seed and sprout, so growth is visible between shots,
+  // not just a change of season colour. Six beds sown yesterday are
+  // sprouts, eight more were sown this morning, and beds 2, 9, 16 and
+  // 17 still wait empty (bed 17 stays empty on the cover too).
+  const day1 = [[0, 1], [5, 0], [8, 2], [10, 2], [12, 3], [13, 0]];
   for (const [bed, type] of day1) directedPlant(state, bed, type);
   for (const [bed] of day1) {
     if (state.can <= 0) refillCan(state);
     waterBed(state, bed);
   }
   endDay(state); // day 2
-  const day2 = [[1, 0], [3, 0], [5, 1], [6, 2], [8, 3], [10, 0], [12, 1], [14, 0], [16, 2]];
+  // the pumpkin hero beds are sown first while the purse allows; the
+  // remaining beds take quick radishes, the way a real Day 2 budget
+  // (40 coins) fills a garden
+  const day2 = [[14, 3], [15, 3], [7, 3], [1, 1], [3, 0], [4, 0], [6, 0], [11, 0]];
   for (const [bed, type] of day2) directedPlant(state, bed, type);
   // water the new sowings deep, leave a couple at starting moisture so
   // the drops and soil shades vary across the young garden
   for (const [bed] of day2) {
-    if ([3, 10].includes(bed)) continue;
+    if ([3, 11].includes(bed)) continue;
     if (state.can <= 0) refillCan(state);
     waterBed(state, bed);
   }
@@ -311,69 +318,53 @@ function stageSpring(state, fx) {
   state.mouse.x = c.x;
   state.mouse.y = c.y;
   state.lastBed = 15;
-  const sown = bedCenter(14);
+  const sown = bedCenter(11);
   spawnSoilPuff(fx, sown.x, sown.y + 18);
-  addFloat(fx, sown.x + 34, bedRect(14).y - 46, 'Sown — ripe day 4', '#d9f2c2', 21);
+  addFloat(fx, sown.x, bedRect(11).y - 46, 'Sown — ripe day 4', '#d9f2c2', 21);
   clearBanner(state);
 }
 
 function stageAutumn(state, fx) {
-  // Autumn, Day 18: the harvest morning. A pumpkin patch sown on Day 12
-  // ripens under amber light, the basket stands full, one ripe bed is
-  // lifted with its prime float in the air, and the market order is
-  // delivered — the day's loop closing cleanly, beds still loaded.
+  // Autumn, Day 20 closes: the clean day-end recap. The pumpkin patch
+  // sown on Day 12 on the cover's own pumpkin beds (12/14/15/16/7)
+  // stands ripe; today every ripe bed is lifted, the market order is
+  // delivered, the full basket is sold, emptied beds are resown and
+  // watered deep — then the day ends and the recap panel shows the
+  // harvest, the earnings, the beds staying wet tonight and
+  // tomorrow's rain. Every number on the panel is the game's own.
   runDays(state, 11); // day 12 morning
   const patchBeds = [];
   gardenerMorning(state, { holdBasket: true });
-  let pumpkins = 0;
-  for (let i = 0; i < state.beds.length && pumpkins < 5; i++) {
-    if (directedPlant(state, i, 3)) {
-      patchBeds.push(i);
-      pumpkins++;
-    }
+  for (const i of [12, 14, 15, 16, 7, 8, 3, 5, 0, 10]) {
+    if (patchBeds.length >= 5) break;
+    if (directedPlant(state, i, 3)) patchBeds.push(i);
   }
-  endDay(state);
-  runDays(state, 5, { holdBasket: true, keepBeds: patchBeds }); // day 18, Autumn
-  const frontFirst = [14, 15, 13, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
-  const focus = frontFirst.find((i) => isPrimeRipe(state.beds[i].crop))
-    ?? frontFirst.find((i) => isRipe(state.beds[i].crop)) ?? 14;
-  // the lifted bed stands at least two columns from the gardener, so
-  // its float never prints over the harvest basket in hand
-  const ripeBeds = state.beds.map((b, i) => i).filter((i) => isRipe(state.beds[i].crop));
-  const lift = ripeBeds.find((i) => i >= 12 && Math.abs((i % 6) - (focus % 6)) >= 2)
-    ?? ripeBeds.find((i) => i >= 6 && i < 12)
-    ?? ripeBeds.find((i) => i !== focus);
-  if (lift !== undefined) {
-    const res = harvestBed(state, lift);
-    if (res.ok) {
-      const c = bedCenter(lift);
-      const fy = Math.max(112, bedRect(lift).y - 24);
-      if (res.prime) {
-        addFloat(fx, c.x, fy, `+1 ★ PRIME ${CROPS[res.type].name}`, '#ffec9e', 21);
-        spawnPrimeSparkles(fx, c.x, c.y - 8, 16);
-      } else {
-        addFloat(fx, c.x, fy, `+1 ${CROPS[res.type].name}`, '#ffec9e', 21);
-        spawnSparkles(fx, c.x, c.y - 8, 10);
-      }
-    }
+  endDay(state); // day 13
+  runDays(state, 7, { holdBasket: true, keepBeds: patchBeds }); // day 20, Autumn
+  // Day 20's work: lift everything ripe, deliver, sell, resow, water
+  for (let i = 0; i < state.beds.length; i++) {
+    if (isRipe(state.beds[i].crop)) harvestBed(state, i);
   }
   for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order); tries++) {
     state.order = rollOrder(state);
   }
   state.order2 = rollSecondOrder(state);
-  const delivered = deliverOrder(state);
-  if (delivered && delivered.ok) {
-    addFloat(fx, 1136, 500, `ORDER delivered +${delivered.value}`, '#ffec9e', 20);
-  }
+  deliverOrder(state);
+  if (canDeliverOrder(state, state.order2)) deliverOrder(state);
+  sellBasket(state);
   gardenerPlant(state);
   gardenerWater(state);
   refillCan(state);
   restockPouch(state);
+  // rain tonight, tomorrow and the day after: the soil keeps its
+  // moisture overnight, and the forecast strip agrees with the recap
+  state.weatherYear[state.day - 1] = 'rain';
+  state.weatherYear[state.day] = 'rain';
+  state.weatherYear[state.day + 1] = 'rain';
   state.tool = 'harvest';
-  const c = bedCenter(focus);
-  state.mouse.x = c.x;
-  state.mouse.y = c.y;
-  state.lastBed = focus;
+  state.mouse.x = 1136;
+  state.mouse.y = 620;
+  endDay(state); // day 21 — the recap panel is up
   clearBanner(state);
 }
 
@@ -438,6 +429,9 @@ export function stageScene(state, fx, scene) {
   else if (scene === 'autumn') stageAutumn(state, fx);
   else if (scene === 'winter') stageWinter(state, fx);
   else if (scene === 'year') stageYear(state);
+  // only the Autumn shot is the day-end recap; the other scenes are
+  // mornings and mid-action, so their recap overlay stays down
+  if (scene !== 'autumn') state.daySummary = null;
   state.shotFx = scene;
   return state;
 }
