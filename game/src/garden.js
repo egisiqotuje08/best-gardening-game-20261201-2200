@@ -47,8 +47,8 @@ export function newGame(seed = 1) {
     coins: START_COINS,
     earned: 0,
     seeds: [...START_SEEDS],
-    basket: [0, 0, 0, 0],
-    primeBasket: [0, 0, 0, 0],
+    basket: CROPS.map(() => 0),
+    primeBasket: CROPS.map(() => 0),
     harvested: 0,
     primesHarvested: 0,
     primesSold: 0,
@@ -70,7 +70,7 @@ export function newGame(seed = 1) {
     shotFx: null,
     // where the gardener stands and which bed the inspector reads: the last
     // bed acted on, so the character and the panel follow the player's work
-    lastBed: 8,
+    lastBed: 10,
     // dusk sweep after End Day: 1 at nightfall, decaying to 0 by morning
     duskT: 0,
     // the overnight summary card: set by End Day, dismissed by Sleep
@@ -241,7 +241,7 @@ export function endDay(state) {
     const names = ['Spring', 'Summer', 'Autumn', 'Winter'];
     if (s !== seasonBefore) {
       const stars = CROPS.filter((c) => c.bonus === s).map((c) => c.name).join(' + ');
-      state.banner = `${names[s].toUpperCase()} BEGINS — ${stars ? `${stars} pay x2` : 'radishes still grow'}`;
+      state.banner = `${names[s].toUpperCase()} BEGINS — ${stars ? `${stars} pay x2` : 'radishes, kale & garlic stay hardy'}`;
       state.bannerGold = true;
     } else {
       state.banner = `Day ${state.day} — ${names[s]} · ${WEATHER[weatherToday(state)].label}`;

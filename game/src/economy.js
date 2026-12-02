@@ -62,8 +62,8 @@ export function sellBasket(state) {
   state.earned += value;
   state.primesSold += primes;
   state.bestSale = Math.max(state.bestSale, value);
-  state.basket = [0, 0, 0, 0];
-  state.primeBasket = [0, 0, 0, 0];
+  state.basket = CROPS.map(() => 0);
+  state.primeBasket = CROPS.map(() => 0);
   return { ok: true, value, primes };
 }
 

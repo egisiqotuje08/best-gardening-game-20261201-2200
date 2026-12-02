@@ -4,7 +4,7 @@
 // found, harvesting a prime crop bursts gold. Hit-tests use the rectangles
 // render.js exports, so a button is clickable exactly where it is drawn.
 
-import { BED_COLS, CROPS, MAX_MOISTURE, WEATHER, bedRect } from './config.js';
+import { BED_COLS, BED_ROWS, CROPS, MAX_MOISTURE, WEATHER, bedRect } from './config.js';
 import { clearBed, endDay, harvestBed, isRipe, plantBed, refillCan, seasonOfDay, waterBed, weatherToday } from './garden.js';
 import { buySeed, deliverOrder, sellBasket } from './economy.js';
 import { growthStepFor } from './soil.js';
@@ -17,7 +17,7 @@ function inside(r, x, y) {
 }
 
 export function bedIndexAt(x, y) {
-  for (let i = 0; i < BED_COLS * 3; i++) {
+  for (let i = 0; i < BED_COLS * BED_ROWS; i++) {
     if (inside(bedRect(i), x, y)) return i;
   }
   return -1;
@@ -30,21 +30,23 @@ function bedCenter(index) {
 
 export function applyToolToBed(state, fx, index) {
   const c = bedCenter(index);
-  // every label floats in the path just above the bed's top edge,
-  // clear of plants, badges and the gardener in the central path
-  const fy = bedRect(index).y - 14;
+  // every label floats in yard airspace above the gardener's can,
+  // clear of every bed, plant and badge: beds carry no text, so no
+  // label can ever print over a sprite
+  const fx0 = 625;
+  const fy = 530;
   if (state.tool === 'seed') {
     const res = plantBed(state, index, state.seedTool);
     if (res.ok) {
       spawnSoilPuff(fx, c.x, c.y + 18);
       const soilNote = res.soil === 'rich' ? ' · RICH soil +50%' : res.soil === 'tired' ? ' · TIRED soil — rotate!' : '';
-      addFloat(fx, c.x, fy, `Planted ${CROPS[state.seedTool].name}${soilNote}`, res.soil === 'tired' ? '#ffd9a8' : '#d9f2c2', soilNote ? 17 : 19);
+      addFloat(fx, fx0, fy, `Planted ${CROPS[state.seedTool].name}${soilNote}`, res.soil === 'tired' ? '#ffd9a8' : '#d9f2c2', soilNote ? 17 : 19);
       sfxPlant();
     } else if (res.why === 'no-seeds') {
-      addFloat(fx, c.x, fy, 'No seeds — buy in the pouch', '#ffd9a8');
+      addFloat(fx, fx0, fy, 'No seeds — buy in the pouch', '#ffd9a8');
       sfxError();
     } else {
-      addFloat(fx, c.x, fy, 'Bed occupied', '#ffd9a8');
+      addFloat(fx, fx0, fy, 'Bed occupied', '#ffd9a8');
       sfxError();
     }
     return res;
@@ -55,15 +57,13 @@ export function applyToolToBed(state, fx, index) {
       spawnDroplets(fx, c.x + 11, c.y + 6, 14);
       spawnSplashRing(fx, c.x + 11, c.y + 24);
       const primePace = state.beds[index].moisture >= 3;
-      // the float rides in yard airspace above the can, clear of
-      // every bed, plant and badge: beds carry no text to collide with
-      addFloat(fx, 600, 530, primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 19 : 22);
+      addFloat(fx, fx0, fy, primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 19 : 22);
       sfxWater();
     } else if (res.why === 'can-empty') {
-      addFloat(fx, c.x, fy, 'Can empty — refill (F)', '#ffd9a8');
+      addFloat(fx, fx0, fy, 'Can empty — refill (F)', '#ffd9a8');
       sfxError();
     } else {
-      addFloat(fx, c.x, fy, 'Soil soaked', '#bde8ff');
+      addFloat(fx, fx0, fy, 'Soil soaked', '#bde8ff');
       sfxClick();
     }
     return res;
@@ -74,16 +74,16 @@ export function applyToolToBed(state, fx, index) {
       if (res.prime) {
         spawnPrimeSparkles(fx, c.x, c.y - 12, 20);
         spawnPetalBurst(fx, c.x, c.y - 4, 9);
-        addFloat(fx, c.x, fy, `+1 ★ PRIME ${CROPS[res.type].name} x1.5`, '#ffec9e', 20);
+        addFloat(fx, fx0, fy, `+1 ★ PRIME ${CROPS[res.type].name} x1.5`, '#ffec9e', 20);
         sfxPrime();
       } else {
         spawnSparkles(fx, c.x, c.y - 10, 14);
         spawnPetalBurst(fx, c.x, c.y - 4, 9);
-        addFloat(fx, c.x, fy, `+1 ${CROPS[res.type].name}`, '#ffec9e');
+        addFloat(fx, fx0, fy, `+1 ${CROPS[res.type].name}`, '#ffec9e');
         sfxHarvest();
       }
     } else {
-      addFloat(fx, c.x, fy, 'Not ripe yet', '#ffd9a8');
+      addFloat(fx, fx0, fy, 'Not ripe yet', '#ffd9a8');
       sfxError();
     }
     return res;
@@ -92,7 +92,7 @@ export function applyToolToBed(state, fx, index) {
     const res = clearBed(state, index);
     if (res.ok) {
       spawnSoilPuff(fx, c.x, c.y + 14);
-      addFloat(fx, c.x, fy, 'Cleared', '#e8ddc8');
+      addFloat(fx, fx0, fy, 'Cleared', '#e8ddc8');
       sfxClick();
     }
     return res;
@@ -104,7 +104,7 @@ export function doSell(state, fx) {
   const res = sellBasket(state);
   if (res.ok) {
     // the sale celebrates over the market cart, clear of sidebar text
-    addFloat(fx, 820, 530, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
+    addFloat(fx, 845, 505, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
     spawnSparkles(fx, 820, 556, 12);
     sfxCoin();
   } else {
@@ -116,7 +116,7 @@ export function doSell(state, fx) {
 export function doDeliver(state, fx) {
   const res = deliverOrder(state);
   if (res.ok) {
-    addFloat(fx, 820, 530, `ORDER +${res.value}`, '#ffec9e');
+    addFloat(fx, 845, 505, `ORDER +${res.value}`, '#ffec9e');
     spawnSparkles(fx, 820, 556, 16);
     sfxOrder();
   } else {
@@ -182,7 +182,7 @@ export function handleClick(state, fx, x, y, hooks) {
     if (inside(pouchBuyRect(i), x, y)) {
       const res = buySeed(state, i);
       if (res.ok) {
-        addFloat(fx, pouchBuyRect(i).x + 33, pouchBuyRect(i).y - 8, `+1 ${CROPS[i].name} seed`, '#d9f2c2');
+        addFloat(fx, 625, 530, `+1 ${CROPS[i].name} seed`, '#d9f2c2');
         sfxCoin();
       } else sfxError();
       return;
@@ -244,12 +244,12 @@ export function handleKey(state, fx, key, hooks) {
     return;
   }
   const k = key.toLowerCase();
-  if (k >= '1' && k <= '4') {
+  if (k >= '1' && k <= '9') {
     state.tool = 'seed';
     state.seedTool = Number(k) - 1;
-  } else if (k === '5') state.tool = 'water';
-  else if (k === '6') state.tool = 'harvest';
-  else if (k === '7') state.tool = 'clear';
+  } else if (k === 'w') state.tool = 'water';
+  else if (k === 'h') state.tool = 'harvest';
+  else if (k === 'x') state.tool = 'clear';
   else if (k === 'e') doEndDay(state);
   else if (k === 's') doSell(state, fx);
   else if (k === 'd') doDeliver(state, fx);

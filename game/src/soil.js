@@ -25,10 +25,15 @@ export function soilGrowthFactor(soil) {
   return 1;
 }
 
-// One night of growth for a crop standing in wet soil: the season sets the
-// pace (winter halves everything but radishes), the soil bends it.
+// One night of growth for a crop standing in wet soil: the season sets
+// the pace (winter halves most crops, but radishes grow at full pace
+// and hardy kale and garlic at three-quarter pace), the soil bends it.
 export function growthStepFor(bed, season) {
-  const base = season === 3 && bed.crop.type !== 0 ? 0.5 : 1;
+  let base = 1;
+  if (season === 3) {
+    const t = bed.crop.type;
+    base = t === 0 ? 1 : (t === 7 || t === 8) ? 0.75 : 0.5;
+  }
   return base * soilGrowthFactor(bed.soil);
 }
 
