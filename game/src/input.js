@@ -30,9 +30,9 @@ function bedCenter(index) {
 
 export function applyToolToBed(state, fx, index) {
   const c = bedCenter(index);
-  // every label floats just above the bed's top edge, clear of the bed's
-  // own tags and of the gardener standing on the path below it
-  const fy = bedRect(index).y - 20;
+  // every label floats in the path just above the bed's top edge,
+  // clear of plants, badges and the gardener in the central path
+  const fy = bedRect(index).y - 14;
   if (state.tool === 'seed') {
     const res = plantBed(state, index, state.seedTool);
     if (res.ok) {
@@ -55,9 +55,9 @@ export function applyToolToBed(state, fx, index) {
       spawnDroplets(fx, c.x + 11, c.y + 6, 14);
       spawnSplashRing(fx, c.x + 11, c.y + 24);
       const primePace = state.beds[index].moisture >= 3;
-      // the float rides above the can in the path gap, clear of
-      // every bed sign: beds carry no text to collide with
-      addFloat(fx, bedRect(index).x + 150, Math.max(112, bedRect(index).y - 36), primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 19 : 22);
+      // the float rides in yard airspace above the can, clear of
+      // every bed, plant and badge: beds carry no text to collide with
+      addFloat(fx, 600, 530, primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 19 : 22);
       sfxWater();
     } else if (res.why === 'can-empty') {
       addFloat(fx, c.x, fy, 'Can empty — refill (F)', '#ffd9a8');
@@ -104,8 +104,8 @@ export function doSell(state, fx) {
   const res = sellBasket(state);
   if (res.ok) {
     // the sale celebrates over the market cart, clear of sidebar text
-    addFloat(fx, 800, 528, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
-    spawnSparkles(fx, 800, 560, 12);
+    addFloat(fx, 820, 530, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
+    spawnSparkles(fx, 820, 556, 12);
     sfxCoin();
   } else {
     sfxError();
@@ -116,8 +116,8 @@ export function doSell(state, fx) {
 export function doDeliver(state, fx) {
   const res = deliverOrder(state);
   if (res.ok) {
-    addFloat(fx, 800, 528, `ORDER +${res.value}`, '#ffec9e');
-    spawnSparkles(fx, 800, 560, 16);
+    addFloat(fx, 820, 530, `ORDER +${res.value}`, '#ffec9e');
+    spawnSparkles(fx, 820, 556, 16);
     sfxOrder();
   } else {
     sfxError();

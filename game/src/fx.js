@@ -206,9 +206,15 @@ export function drawFx(ctx, fx) {
       if (Math.abs(fxX - p.x) < 300 && Math.abs(fy - p.y) < 24) fy = p.y - 22;
     }
     placed.push({ x: fxX, y: fy });
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(51,36,26,0.85)';
-    ctx.strokeText(f.text, fxX, fy);
+    // a dark pill behind the label: the float reads as feedback in
+    // the air, never as text printed on a bed or a plant
+    const size = f.size || 19;
+    const pw = half * 2 + 22;
+    const ph = size + 11;
+    ctx.fillStyle = 'rgba(61,44,30,0.88)';
+    ctx.beginPath();
+    ctx.roundRect(fxX - pw / 2, fy - ph / 2, pw, ph, ph / 2);
+    ctx.fill();
     ctx.fillStyle = f.color;
     ctx.fillText(f.text, fxX, fy);
   }

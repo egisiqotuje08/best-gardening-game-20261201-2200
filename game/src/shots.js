@@ -186,18 +186,19 @@ function aimCanAtBed(state, fx, index) {
   const c = bedCenter(index);
   const r = bedRect(index);
   state.tool = 'water';
-  // the cursor rests on the bed itself: the gardener stands on the path
-  // below it pouring, and the bed inspector reads this bed for the camera
+  // the cursor rests on the bed itself: the gardener stands in the
+  // central path pouring onto it, and the bed inspector reads this
+  // bed for the camera
   state.mouse.x = c.x;
   state.mouse.y = c.y;
   state.lastBed = index;
   refillCan(state);
   if (state.beds[index].moisture < 3) waterBed(state, index);
-  spawnDroplets(fx, r.x + 100, r.y + 76, 14);
-  spawnSplashRing(fx, r.x + 100, r.y + 88);
-  // the float rides above the can in the path gap: beds carry no
-  // text, so nothing stands between the label and the pour
-  addFloat(fx, r.x + 150, r.y - 36, 'Watered +2', '#bde8ff', 22);
+  spawnDroplets(fx, r.x + 92, r.y + 84, 14);
+  spawnSplashRing(fx, r.x + 92, r.y + 96);
+  // the float rides in yard airspace above the can, clear of every
+  // bed, plant and badge: beds carry no text to collide with
+  addFloat(fx, 600, 530, 'Watered +2', '#bde8ff', 21);
 }
 
 function stageCover(state, fx) {
@@ -271,13 +272,18 @@ function stageCover(state, fx) {
       waterBed(state, i);
     }
   }
-  // the can pours over a growing bed on the front row: the gardener stands
-  // on the front path, the soil darkens under the arc, and the inspector
-  // reads prime banking on the crop still on its way up
-  const frontFirst = [14, 13, 15, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
-  let target = frontFirst.find((i) => growthStage(state.beds[i].crop) === 2)
-    ?? frontFirst.find((i) => growthStage(state.beds[i].crop) === 3)
-    ?? frontFirst.find((i) => state.beds[i].crop);
+  // the can pours over the front-row bed beside the central path:
+  // the gardener stands in the path, the soil darkens under the arc,
+  // and the inspector reads prime banking on the crop still rising
+  const frontFirst = [15, 14, 16, 13, 17, 12, 9, 8, 10, 7, 11, 6, 3, 2, 4, 1, 5, 0];
+  // bed 15 sits right of the gardener's path: watering it keeps the
+  // pour arc short and clear of the float, so it wins whenever it
+  // holds a young crop
+  let target = (state.beds[15].crop && growthStage(state.beds[15].crop) >= 1 && growthStage(state.beds[15].crop) <= 3)
+    ? 15
+    : frontFirst.find((i) => growthStage(state.beds[i].crop) === 2)
+      ?? frontFirst.find((i) => growthStage(state.beds[i].crop) === 3)
+      ?? frontFirst.find((i) => state.beds[i].crop);
   if (target === undefined) target = 14;
   aimCanAtBed(state, fx, target);
   clearBanner(state);
@@ -313,7 +319,9 @@ function stageSpring(state, fx) {
   state.lastBed = 15;
   const sown = bedCenter(14);
   spawnSoilPuff(fx, sown.x, sown.y + 18);
-  addFloat(fx, sown.x + 6, bedRect(14).y - 46, 'Sown — ripe day 4', '#d9f2c2', 21);
+  // the sowing float rides above the gardener's seed packet in the
+  // yard, clear of every bed
+  addFloat(fx, 600, 530, 'Sown — ripe day 4', '#d9f2c2', 21);
   clearBanner(state);
 }
 
@@ -347,12 +355,13 @@ function stageAutumn(state, fx) {
     const res = harvestBed(state, lift);
     if (res.ok) {
       const c = bedCenter(lift);
-      const fy = Math.max(112, bedRect(lift).y - 24);
+      // the harvest float rides above the gardener's basket in the
+      // yard; sparkles still burst on the lifted bed itself
       if (res.prime) {
-        addFloat(fx, c.x, fy, `+1 ★ PRIME ${CROPS[res.type].name}`, '#ffec9e', 21);
+        addFloat(fx, 600, 530, `+1 ★ PRIME ${CROPS[res.type].name.split(' ').pop()}`, '#ffec9e', 21);
         spawnPrimeSparkles(fx, c.x, c.y - 8, 16);
       } else {
-        addFloat(fx, c.x, fy, `+1 ${CROPS[res.type].name}`, '#ffec9e', 21);
+        addFloat(fx, 600, 530, `+1 ${CROPS[res.type].name.split(' ').pop()}`, '#ffec9e', 21);
         spawnSparkles(fx, c.x, c.y - 8, 10);
       }
     }
@@ -365,8 +374,8 @@ function stageAutumn(state, fx) {
   if (delivered && delivered.ok) {
     // the delivery celebrates over the market cart, clear of the
     // sidebar's order text
-    addFloat(fx, 800, 528, `ORDER delivered +${delivered.value}`, '#ffec9e', 20);
-    spawnSparkles(fx, 800, 560, 12);
+    addFloat(fx, 650, 562, `ORDER delivered +${delivered.value}`, '#ffec9e', 20);
+    spawnSparkles(fx, 820, 556, 12);
   }
   gardenerPlant(state);
   gardenerWater(state);
@@ -408,8 +417,8 @@ function stageWinter(state, fx) {
   while (canDeliver(state)) deliverOrder(state);
   sellBasket(state);
   restockPouch(state);
-  // the can pours over a prime front-row radish from the front path
-  const frontFirst = [14, 15, 13, 16, 12, 17, 8, 7, 9, 10, 6, 11, 2, 3, 1, 4, 0, 5];
+  // the can pours over a prime front-row radish from the central path
+  const frontFirst = [15, 14, 16, 13, 17, 12, 9, 8, 10, 7, 11, 6, 3, 2, 4, 1, 5, 0];
   const target = frontFirst.find((i) => isPrimeRipe(state.beds[i].crop))
     ?? frontFirst.find((i) => isRipe(state.beds[i].crop))
     ?? frontFirst.find((i) => state.beds[i].crop)

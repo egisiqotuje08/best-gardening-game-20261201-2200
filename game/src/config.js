@@ -24,10 +24,10 @@ export const SEASONS = [
 // grass greens, warm dirt paths, pale skies — so beds, panels and props
 // read as one place instead of competing saturated blocks.
 export const SEASON_TINTS = [
-  { grassA: '#93c46e', grassB: '#87b963', decor: 'blossom', skyA: '#c4e8f7', skyB: '#f2fbff', path: '#e8d9ac' },
-  { grassA: '#8abd5f', grassB: '#7fb254', decor: 'sunglow', skyA: '#a5d8f5', skyB: '#fdf0c8', path: '#ecd9a4' },
-  { grassA: '#a8ad5e', grassB: '#9ca254', decor: 'leaves', skyA: '#f7dcb0', skyB: '#fdf0d9', path: '#dfc08a' },
-  { grassA: '#c3d6c6', grassB: '#b5cbb9', decor: 'snow', skyA: '#d4e8f2', skyB: '#f4fafd', path: '#e8eeee' },
+  { grassA: '#9cc47e', grassB: '#92ba72', decor: 'blossom', skyA: '#cfeaf2', skyB: '#f4fbff', path: '#e9dcb4' },
+  { grassA: '#97bd6d', grassB: '#8cb162', decor: 'sunglow', skyA: '#b7dff0', skyB: '#fdf0c8', path: '#ecd9a4' },
+  { grassA: '#b3ac6d', grassB: '#a7a05f', decor: 'leaves', skyA: '#f7dcb0', skyB: '#fdf0d9', path: '#dfc08a' },
+  { grassA: '#c9d8ca', grassB: '#bccfbe', decor: 'snow', skyA: '#d4e8f2', skyB: '#f4fafd', path: '#e8eeee' },
 ];
 
 // Beds: a 6 by 3 grid of raised soil beds in the garden scene. The garden
@@ -39,20 +39,21 @@ export const BED_ROWS = 3;
 // v9 allotment geometry: beds breathe. Dirt paths run between every row
 // and down the middle cross, the garden owns the left of the screen and
 // one calm sidebar owns the right — no wall-to-wall soil.
-export const BED_W = 138;
-export const BED_H = 116;
-export const BED_X = 24;
-export const BED_Y = 152;
-export const BED_GAP_X = 14;
-export const BED_GAP_Y = 20;
-export const GARDEN_TOP = 84; // fence band; sky above, garden below
-export const GARDEN_RIGHT = 940; // garden ends where the sidebar begins
+export const BED_W = 136;
+export const BED_H = 118;
+export const BED_X = 16;
+export const BED_Y = 100;
+export const BED_GAP_X = 10;
+export const BED_GAP_Y = 26;
+export const BED_CROSS_EXTRA = 44; // extra width of the central path
+export const GARDEN_TOP = 50; // fence band; sky above, garden below
+export const GARDEN_RIGHT = 964; // garden ends where the sidebar begins
 
 export function bedRect(index) {
   const col = index % BED_COLS;
   const row = Math.floor(index / BED_COLS);
   return {
-    x: BED_X + col * (BED_W + BED_GAP_X),
+    x: BED_X + col * (BED_W + BED_GAP_X) + (col >= 3 ? BED_CROSS_EXTRA : 0),
     y: BED_Y + row * (BED_H + BED_GAP_Y),
     w: BED_W,
     h: BED_H,
@@ -66,10 +67,10 @@ export function bedRect(index) {
 // fed makes the soil RICH; repeating the family tires it.
 export const FAMILIES = ['ROOT', 'FRUIT', 'VINE'];
 export const CROPS = [
-  { id: 'radish', name: 'Ruby Radish', seedCost: 2, price: 6, growDays: 2, bonus: 0, family: 0, ripe: '#e23b3b', flower: '#f6c9d8' },
-  { id: 'tomato', name: 'Lantern Tomato', seedCost: 5, price: 16, growDays: 4, bonus: 1, family: 1, ripe: '#e2483d', flower: '#ffd94d' },
-  { id: 'melon', name: 'Moon Melon', seedCost: 7, price: 24, growDays: 5, bonus: 1, family: 2, ripe: '#57a64b', flower: '#ffe066' },
-  { id: 'pumpkin', name: 'Harvest Pumpkin', seedCost: 9, price: 32, growDays: 6, bonus: 2, family: 2, ripe: '#ef7d1a', flower: '#ffb347' },
+  { id: 'radish', name: 'Ruby Radish', seedCost: 2, price: 6, growDays: 2, bonus: 0, family: 0, ripe: '#d94f4f', flower: '#f6c9d8' },
+  { id: 'tomato', name: 'Lantern Tomato', seedCost: 5, price: 16, growDays: 4, bonus: 1, family: 1, ripe: '#d84a38', flower: '#ffd94d' },
+  { id: 'melon', name: 'Moon Melon', seedCost: 7, price: 24, growDays: 5, bonus: 1, family: 2, ripe: '#6fae5f', flower: '#ffe066' },
+  { id: 'pumpkin', name: 'Harvest Pumpkin', seedCost: 9, price: 32, growDays: 6, bonus: 2, family: 2, ripe: '#e8893a', flower: '#ffb347' },
 ];
 
 // The year's target, shown as a progress bar all year: earn this much and
@@ -117,34 +118,34 @@ export const GRADE_STEPS = [
 
 // Right-hand panels and the toolbar share one geometry table so input
 // hit-tests and rendering can never disagree about where a button is.
-export const PANEL_X = 940;
-export const PANEL_W = 304;
-export const TOOLBAR_Y = 556;
+export const PANEL_X = 972;
+export const PANEL_W = 292;
+export const TOOLBAR_Y = 606;
 
 export const COLORS = {
-  ink: '#3a2a1c',
-  cream: '#fdf6e0',
-  creamEdge: '#dcc491',
-  grassA: '#8abd5f',
-  grassB: '#7fb254',
+  ink: '#3d2c1e',
+  cream: '#fdf8e7',
+  creamEdge: '#e0cb9a',
+  grassA: '#97bd6d',
+  grassB: '#8cb162',
   soilDry: '#c9a26c',
-  soilWet: '#6e4a2c',
-  soilRich: '#4c3319',
-  soilTired: '#b3a184',
-  gold: '#f5c542',
-  leaf: '#4da354',
-  leafDark: '#33793d',
-  water: '#5db4e6',
-  canBody: '#84bcd9',
-  canDark: '#41708f',
-  rich: '#33793d',
+  soilWet: '#74522f',
+  soilRich: '#503619',
+  soilTired: '#b7a888',
+  gold: '#f2c14e',
+  leaf: '#5aa653',
+  leafDark: '#3d7f42',
+  water: '#63b6e0',
+  canBody: '#8fc3dc',
+  canDark: '#4a7d9c',
+  rich: '#3d7f42',
   tired: '#b07a2a',
-  frame: '#9a6b43',
-  frameDark: '#75502e',
-  hill: '#6da34a',
-  fence: '#cdb07c',
-  fenceDark: '#ab8c54',
+  frame: '#a07144',
+  frameDark: '#7a5530',
+  hill: '#7fae5e',
+  fence: '#d3b982',
+  fenceDark: '#b3965c',
   skin: '#f2c49b',
-  overalls: '#46785e',
-  hat: '#f0b23e',
+  overalls: '#4d7d63',
+  hat: '#eeb84a',
 };
