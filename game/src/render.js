@@ -575,14 +575,14 @@ function drawBed(ctx, state, index) {
       roundRect(ctx, r.x + 10, r.y + r.h - 16, (r.w - 20) * Math.min(frac, pp), 3, 2);
       ctx.fill();
     }
-    text(ctx, CROPS[bed.crop.type].name, r.x + 10, r.y + 15, 13, '#fff6df', 'left', true);
+    text(ctx, CROPS[bed.crop.type].name, r.x + 10, r.y + 16, 14, '#fff6df', 'left', true);
     // the soil badge: rotation made visible on the bed it affects
     const badge = soilBadgeText(bed.soil);
     if (badge) {
       ctx.fillStyle = bed.soil === 'rich' ? 'rgba(44,122,56,0.92)' : 'rgba(176,122,42,0.92)';
       roundRect(ctx, r.x + 8, r.y + r.h - 34, bed.soil === 'rich' ? 104 : 78, 15, 6);
       ctx.fill();
-      text(ctx, badge, r.x + 14, r.y + r.h - 26, 10.5, '#fff6df', 'left', true);
+      text(ctx, badge, r.x + 14, r.y + r.h - 26, 12, '#fff6df', 'left', true);
     }
   }
 
@@ -616,10 +616,10 @@ function drawBed(ctx, state, index) {
       ctx.fillStyle = '#fff3cf';
       ctx.strokeStyle = '#c9930a';
       ctx.lineWidth = 2;
-      roundRect(ctx, r.x + r.w - 82, r.y - 12, 78, 22, 8);
+      roundRect(ctx, r.x + r.w - 84, r.y - 13, 82, 24, 8);
       ctx.fill();
       ctx.stroke();
-      text(ctx, PRIME_TAG_TEXT, r.x + r.w - 43, r.y - 1, 11, '#7a5200', 'center', true);
+      text(ctx, PRIME_TAG_TEXT, r.x + r.w - 43, r.y, 12.5, '#7a5200', 'center', true);
     }
   }
 
@@ -692,7 +692,7 @@ function drawCalendar(ctx, state) {
   text(ctx, WEATHER[weatherTomorrow(state)].label, wx + 112, 60, 16, COLORS.ink, 'left', true);
   const starNames = CROPS.filter((c) => c.bonus === season).map((c) => c.name).join(' + ');
   text(ctx, starNames ? `★ ${starNames} pay x2 now` : '★ no star crop in Winter', wx, 84, 12.5, '#a8561f', 'left', true);
-  text(ctx, 'Rotate → RICH +50% · wet → PRIME x1.5', wx, 100, 11, '#4d8f2f', 'left', true);
+  text(ctx, 'Rotate → RICH +50% · wet → PRIME x1.5', wx, 101, 12.5, '#4d8f2f', 'left', true);
 }
 
 // ---- right panels -----------------------------------------------------------
@@ -731,7 +731,7 @@ function drawBasket(ctx, state) {
     const total = state.basket[i] + state.primeBasket[i];
     text(ctx, `x${total}`, x + 16, 378, 15, COLORS.ink, 'left', true);
     if (state.primeBasket[i] > 0) {
-      text(ctx, `★${state.primeBasket[i]} prime`, x + 8, 395, 10, '#a8561f', 'center', true);
+      text(ctx, `★${state.primeBasket[i]} prime`, x + 8, 396, 11.5, '#a8561f', 'center', true);
     }
   }
   drawButton(ctx, sellRect(), `SELL BASKET  +${basketValue(state)}`, { size: 15, disabled: basketValue(state) <= 0, gold: basketValue(state) >= 60 });
