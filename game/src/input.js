@@ -4,11 +4,12 @@
 // found, harvesting a prime crop bursts gold. Hit-tests use the rectangles
 // render.js exports, so a button is clickable exactly where it is drawn.
 
-import { BED_COLS, CROPS, bedRect } from './config.js';
-import { clearBed, endDay, harvestBed, plantBed, refillCan, waterBed } from './garden.js';
+import { BED_COLS, CROPS, MAX_MOISTURE, WEATHER, bedRect } from './config.js';
+import { clearBed, endDay, harvestBed, isRipe, plantBed, refillCan, seasonOfDay, waterBed, weatherToday } from './garden.js';
 import { buySeed, deliverOrder, sellBasket } from './economy.js';
+import { growthStepFor } from './soil.js';
 import { addFloat, spawnDroplets, spawnPetalBurst, spawnPrimeSparkles, spawnSoilPuff, spawnSparkles, spawnSplashRing } from './fx.js';
-import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, startButtonRect, toolbarButtons } from './render.js';
+import { deliverRect, playAgainRect, pouchBuyRect, pouchRowRect, sellRect, sleepRect, startButtonRect, toolbarButtons } from './render.js';
 import { ensureAudio, sfxClick, sfxCoin, sfxDay, sfxError, sfxHarvest, sfxOrder, sfxPlant, sfxPrime, sfxRefill, sfxSeason, sfxWater } from './audio.js';
 
 function inside(r, x, y) {
@@ -54,8 +55,9 @@ export function applyToolToBed(state, fx, index) {
       spawnDroplets(fx, c.x + 11, c.y + 6, 14);
       spawnSplashRing(fx, c.x + 11, c.y + 24);
       const primePace = state.beds[index].moisture >= 3;
-      // the float rides above the pour arc, clear of can and face
-      addFloat(fx, bedRect(index).x + 172, Math.max(118, bedRect(index).y - 36), primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 19 : 22);
+      // the float rides above the can in the path gap, clear of
+      // every bed sign: beds carry no text to collide with
+      addFloat(fx, bedRect(index).x + 150, Math.max(112, bedRect(index).y - 36), primePace ? 'Watered +2 · prime pace' : 'Watered +2', '#bde8ff', primePace ? 19 : 22);
       sfxWater();
     } else if (res.why === 'can-empty') {
       addFloat(fx, c.x, fy, 'Can empty — refill (F)', '#ffd9a8');
@@ -101,7 +103,9 @@ export function applyToolToBed(state, fx, index) {
 export function doSell(state, fx) {
   const res = sellBasket(state);
   if (res.ok) {
-    addFloat(fx, 766, 606, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
+    // the sale celebrates over the market cart, clear of sidebar text
+    addFloat(fx, 800, 528, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
+    spawnSparkles(fx, 800, 560, 12);
     sfxCoin();
   } else {
     sfxError();
@@ -112,8 +116,8 @@ export function doSell(state, fx) {
 export function doDeliver(state, fx) {
   const res = deliverOrder(state);
   if (res.ok) {
-    addFloat(fx, 1136, 606, `ORDER +${res.value}`, '#ffec9e');
-    spawnSparkles(fx, 1136, 620, 16);
+    addFloat(fx, 800, 528, `ORDER +${res.value}`, '#ffec9e');
+    spawnSparkles(fx, 800, 560, 16);
     sfxOrder();
   } else {
     sfxError();
@@ -122,7 +126,31 @@ export function doDeliver(state, fx) {
 }
 
 export function doEndDay(state) {
+  // the night in three numbers, counted before the soil changes:
+  // who will drink and grow, who ripens by morning, who stands ready
+  const weather = WEATHER[weatherToday(state)];
+  const season = seasonOfDay(state.day);
+  let grew = 0;
+  let ripeTomorrow = 0;
+  for (const bed of state.beds) {
+    if (!bed.crop) continue;
+    const after = Math.max(0, Math.min(MAX_MOISTURE, bed.moisture + weather.moisture));
+    const stalled = weather.stallsSprouts && bed.crop.growth < 1;
+    if (after > 0 && !stalled) {
+      grew++;
+      if (!isRipe(bed.crop) && bed.crop.growth + growthStepFor(bed, season) >= CROPS[bed.crop.type].growDays) ripeTomorrow++;
+    }
+  }
+  const endedDay = state.day;
   endDay(state);
+  if (!state.yearOver) {
+    state.nightSummary = {
+      day: endedDay,
+      grew,
+      ripeTomorrow,
+      ripeReady: state.beds.filter((b) => isRipe(b.crop)).length,
+    };
+  }
   // a season turning gets the brighter jingle; an ordinary night the soft one
   if (state.bannerGold) sfxSeason();
   else sfxDay();
@@ -139,6 +167,14 @@ export function handleClick(state, fx, x, y, hooks) {
   }
   if (state.screen === 'year') {
     if (inside(playAgainRect(), x, y)) hooks.restart();
+    return;
+  }
+  // the night card holds the garden until Sleep opens the morning
+  if (state.nightSummary) {
+    if (inside(sleepRect(), x, y)) {
+      state.nightSummary = null;
+      sfxClick();
+    }
     return;
   }
   // pouch: buy buttons first, then the row selects the seed tool
@@ -198,6 +234,13 @@ export function handleKey(state, fx, key, hooks) {
   }
   if (state.screen === 'year') {
     if (key === 'r' || key === 'R' || key === 'Enter') hooks.restart();
+    return;
+  }
+  if (state.nightSummary) {
+    if (key === 'Enter' || key === ' ' || key.toLowerCase() === 'e') {
+      state.nightSummary = null;
+      sfxClick();
+    } else if (key.toLowerCase() === 'r') hooks.restart();
     return;
   }
   const k = key.toLowerCase();

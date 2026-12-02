@@ -73,6 +73,8 @@ export function newGame(seed = 1) {
     lastBed: 8,
     // dusk sweep after End Day: 1 at nightfall, decaying to 0 by morning
     duskT: 0,
+    // the overnight summary card: set by End Day, dismissed by Sleep
+    nightSummary: null,
   };
   state.order = rollOrder(state);
   state.order2 = rollSecondOrder(state);

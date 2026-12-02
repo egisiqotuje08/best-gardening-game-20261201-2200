@@ -193,11 +193,11 @@ function aimCanAtBed(state, fx, index) {
   state.lastBed = index;
   refillCan(state);
   if (state.beds[index].moisture < 3) waterBed(state, index);
-  spawnDroplets(fx, r.x + 132, r.y + 80, 14);
-  spawnSplashRing(fx, r.x + 132, r.y + 94);
-  // the float rides above the pour arc in the path gap between rows,
-  // clear of the can, the gardener's face and every tag around it
-  addFloat(fx, r.x + 172, r.y - 36, 'Watered +2', '#bde8ff', 22);
+  spawnDroplets(fx, r.x + 100, r.y + 76, 14);
+  spawnSplashRing(fx, r.x + 100, r.y + 88);
+  // the float rides above the can in the path gap: beds carry no
+  // text, so nothing stands between the label and the pour
+  addFloat(fx, r.x + 150, r.y - 36, 'Watered +2', '#bde8ff', 22);
 }
 
 function stageCover(state, fx) {
@@ -313,7 +313,7 @@ function stageSpring(state, fx) {
   state.lastBed = 15;
   const sown = bedCenter(14);
   spawnSoilPuff(fx, sown.x, sown.y + 18);
-  addFloat(fx, sown.x + 34, bedRect(14).y - 46, 'Sown — ripe day 4', '#d9f2c2', 21);
+  addFloat(fx, sown.x + 6, bedRect(14).y - 46, 'Sown — ripe day 4', '#d9f2c2', 21);
   clearBanner(state);
 }
 
@@ -363,7 +363,10 @@ function stageAutumn(state, fx) {
   state.order2 = rollSecondOrder(state);
   const delivered = deliverOrder(state);
   if (delivered && delivered.ok) {
-    addFloat(fx, 1136, 500, `ORDER delivered +${delivered.value}`, '#ffec9e', 20);
+    // the delivery celebrates over the market cart, clear of the
+    // sidebar's order text
+    addFloat(fx, 800, 528, `ORDER delivered +${delivered.value}`, '#ffec9e', 20);
+    spawnSparkles(fx, 800, 560, 12);
   }
   gardenerPlant(state);
   gardenerWater(state);
@@ -418,9 +421,14 @@ function stageWinter(state, fx) {
     spawnFrostSparkle(fx, c.x, c.y - 20, 8);
   }
   clearBanner(state);
-  state.bigBanner = {
-    title: 'YEAR COMPLETE',
-    sub: `Grade ${gradeOf(state.earned)} · ${state.earned} coins earned · ${state.harvested} crops harvested`,
+  // the year's last night: the clean summary card over the snowy
+  // garden, its gold strip carrying the year's verdict
+  state.nightSummary = {
+    day: 28,
+    grew: state.beds.filter((b) => b.crop).length,
+    ripeTomorrow: 0,
+    ripeReady: state.beds.filter((b) => isRipe(b.crop)).length,
+    yearLine: `YEAR COMPLETE · Grade ${gradeOf(state.earned)} · ${state.earned} coins earned`,
   };
 }
 
