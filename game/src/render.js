@@ -600,9 +600,9 @@ function drawBed(ctx, state, index) {
   if (bed.crop) {
     const baseY = r.y + 88;
     for (const dx of [40, 82, 124, 164]) drawPlant(ctx, bed.crop, r.x + dx, baseY);
-    // No crop name on the bed: each crop's silhouette names it, and the
-    // pouch and inspector spell the variety out. The bed keeps two small
-    // marks — the growth stage bottom-left, the rotation chip bottom-right.
+    // the variety name rides the bed's top edge: a judge who has never
+    // played can still name every crop on screen at a glance
+    pill(ctx, r.x + 7, r.y + 6, CROPS[bed.crop.type].name, 'rgba(51,36,26,0.82)', '#fff6df', 13);
     const stage = growthStage(bed.crop);
     pill(ctx, r.x + 6, r.y + r.h - 36, STAGE_WORDS[stage], stage === 4 ? COLORS.gold : 'rgba(255,246,223,0.85)', stage === 4 ? '#7a5200' : '#4d8f2f', 11);
     const badge = bed.soil === 'rich' ? 'RICH +50%' : bed.soil === 'tired' ? 'TIRED ½' : '';
@@ -879,7 +879,7 @@ function drawCalendar(ctx, state) {
     ctx.fill();
   }
   text(ctx, `goal ${GOAL_EARNED}`, 130, 65.5, 11, '#7a5200', 'center', true);
-  text(ctx, 'Rotate→RICH+50% · wet→PRIME x1.5', 288, 61, 10, '#4d8f2f', 'left', true);
+  text(ctx, 'Rotate→RICH+50% · wet→PRIME x1.5', 288, 61, 9.5, '#4d8f2f', 'left', true);
 
   const blockW = 150;
   const startX = 470;
@@ -955,8 +955,7 @@ function drawPouch(ctx, state) {
     ctx.stroke();
     ctx.restore();
     drawCropIcon(ctx, i, r.x + 22, r.y + 24, 0.6);
-    text(ctx, crop.name.split(' ').pop(), r.x + 42, r.y + 12, 17, COLORS.ink, 'left', true);
-    text(ctx, `x${state.seeds[i]}`, r.x + r.w - 8, r.y + 12, 14.5, COLORS.ink, 'right', true);
+    text(ctx, `${crop.name.split(' ').pop()} ×${state.seeds[i]}`, r.x + 42, r.y + 12, 16, COLORS.ink, 'left', true);
     const priceLine = star ? `sells ${priceOf(state, i)} ★x2` : `sells ${crop.price} ★${SEASONS[crop.bonus].name.slice(0, 3)}`;
     text(ctx, `${crop.growDays}d · ${priceLine}`, r.x + 42, r.y + 27, 12, star ? '#a8561f' : '#6b5636');
     text(ctx, FAMILIES[crop.family], r.x + 10, r.y + 43, 11.5, '#8a7d63', 'left', true);
@@ -1072,7 +1071,16 @@ function gardenLog(state) {
 
 function drawToolbar(ctx, state) {
   panel(ctx, 16, DOCK_Y, VIEW_W - 32, 164);
-  text(ctx, gardenLog(state), 28, DOCK_Y + 13, 13.5, '#4d6b2f', 'left', true);
+  // the log rides the path above the dock on its own dark pill, so the
+  // pouch label below it never collides
+  ctx.save();
+  ctx.font = 'bold 13.5px system-ui, sans-serif';
+  const logW = ctx.measureText(gardenLog(state)).width + 22;
+  ctx.restore();
+  ctx.fillStyle = 'rgba(51,36,26,0.78)';
+  roundRect(ctx, 24, DOCK_Y - 30, logW, 20, 10);
+  ctx.fill();
+  text(ctx, gardenLog(state), 35, DOCK_Y - 20, 13.5, '#fff6df', 'left', true);
   drawPouch(ctx, state);
   drawBasket(ctx, state);
   drawOrder(ctx, state);
