@@ -472,7 +472,7 @@ function drawPlant(ctx, crop, x, y) {
   const type = crop.type;
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(1.5, 1.5);
+  ctx.scale(1.8, 1.8);
   ctx.translate(-x, -y);
   if (stage === 0) {
     ctx.fillStyle = '#4a3220';
@@ -494,7 +494,7 @@ function drawPlant(ctx, crop, x, y) {
   if (stage === 1) drawSprout(ctx, type, x, y);
   else if (stage === 2) drawLeafy(ctx, type, x, y);
   else if (stage === 3) drawFlower(ctx, type, x, y);
-  else drawRipeCrop(ctx, type, x, y, 1.55);
+  else drawRipeCrop(ctx, type, x, y, 1.85);
   ctx.restore();
 }
 
@@ -608,8 +608,8 @@ function drawBed(ctx, state, index) {
   }
 
   if (bed.crop) {
-    const baseY = r.y + 88;
-    for (const dx of [40, 82, 124, 164]) drawPlant(ctx, bed.crop, r.x + dx, baseY);
+    const baseY = r.y + 92;
+    for (const dx of [46, 98, 150]) drawPlant(ctx, bed.crop, r.x + dx, baseY);
     // the variety name rides the bed's top edge: a judge who has never
     // played can still name every crop on screen at a glance
     pill(ctx, r.x + 7, r.y + 6, CROPS[bed.crop.type].name, 'rgba(51,36,26,0.82)', '#fff6df', 13);
@@ -936,7 +936,7 @@ function drawCalendar(ctx, state) {
   drawWeatherIcon(ctx, weatherTomorrow(state), wx, 54, 0.95);
   text(ctx, `tomorrow ${WEATHER[weatherTomorrow(state)].label}`, wx + 24, 54, 13, '#6b5636');
   const starNames = CROPS.filter((c) => c.bonus === season).map((c) => c.name.split(' ').pop()).join(' + ');
-  text(ctx, starNames ? `★ ${starNames} pay x2 now` : '★ no star crop in Winter', 1096, 70, 11.5, '#a8561f', 'left', true);
+  text(ctx, starNames ? `★ ${starNames} x2` : '★ no star crop in Winter', 1096, 70, 11.5, '#a8561f', 'left', true);
 }
 
 // ---- bottom dock ---------------------------------------------------------------
