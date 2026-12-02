@@ -100,7 +100,7 @@ export function applyToolToBed(state, fx, index) {
 export function doSell(state, fx) {
   const res = sellBasket(state);
   if (res.ok) {
-    addFloat(fx, 1092, 348, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
+    addFloat(fx, 766, 606, res.primes > 0 ? `Sold +${res.value} (★${res.primes} prime)` : `Sold +${res.value}`, '#ffec9e');
     sfxCoin();
   } else {
     sfxError();
@@ -111,8 +111,8 @@ export function doSell(state, fx) {
 export function doDeliver(state, fx) {
   const res = deliverOrder(state);
   if (res.ok) {
-    addFloat(fx, 1092, 432, `ORDER +${res.value}`, '#ffec9e');
-    spawnSparkles(fx, 1092, 452, 16);
+    addFloat(fx, 1136, 606, `ORDER +${res.value}`, '#ffec9e');
+    spawnSparkles(fx, 1136, 620, 16);
     sfxOrder();
   } else {
     sfxError();

@@ -356,7 +356,9 @@ function stageHarvest(state, fx) {
   // Every other ripe bed stays standing so the garden still looks loaded.
   const ripeBeds = state.beds.map((b, i) => i).filter((i) => isRipe(state.beds[i].crop));
   const frontRipe = ripeBeds.find((i) => i >= 12);
-  const upperRipe = ripeBeds.find((i) => i < 12 && i !== frontRipe);
+  // the second float rides a middle-row bed when one is ripe, so its label
+  // stays over the beds and never climbs onto the calendar panel
+  const upperRipe = ripeBeds.find((i) => i >= 6 && i < 12) ?? ripeBeds.find((i) => i < 12 && i !== frontRipe);
   const toHarvest = [frontRipe, upperRipe].filter((i) => i !== undefined);
   if (toHarvest.length < 2) {
     for (const i of ripeBeds) {
@@ -368,7 +370,7 @@ function stageHarvest(state, fx) {
     const res = harvestBed(state, i);
     if (!res.ok) return;
     const c = bedCenter(i);
-    const fy = bedRect(i).y - 20 - n * 22;
+    const fy = Math.max(112, bedRect(i).y - 20 - n * 22);
     if (res.prime) {
       addFloat(fx, c.x, fy, `+1 ★ PRIME ${CROPS[res.type].name}`, '#ffec9e', 20);
       spawnPrimeSparkles(fx, c.x, c.y - 8, 16);
@@ -439,7 +441,7 @@ function stageWinter(state, fx) {
   state.banner = `Day ${state.day} — Winter · ${weatherToday(state) === 'frost' ? 'Frost tonight' : 'Snow on the beds'}`;
   state.bannerGold = false;
   state.bannerT = 1;
-  state.bannerY = 100;
+  state.bannerY = 88;
 }
 
 function stageYear(state) {
