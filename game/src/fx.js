@@ -191,15 +191,26 @@ export function drawFx(ctx, fx) {
   }
   ctx.save();
   ctx.textAlign = 'center';
+  // floats never print over each other or off the canvas: each label is
+  // clamped inside the frame and stepped up 22px past any label it would
+  // collide with, so two harvests in one frame stay two readable lines
+  const placed = [];
   for (const f of fx.floats) {
     const alpha = Math.max(0, Math.min(1, f.life / f.maxLife));
     ctx.globalAlpha = alpha;
     ctx.font = `bold ${f.size || 19}px system-ui, sans-serif`;
+    const half = ctx.measureText(f.text).width / 2;
+    const fxX = Math.max(half + 8, Math.min(1272 - half, f.x));
+    let fy = f.y;
+    for (const p of placed) {
+      if (Math.abs(fxX - p.x) < 300 && Math.abs(fy - p.y) < 24) fy = p.y - 22;
+    }
+    placed.push({ x: fxX, y: fy });
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(51,36,26,0.85)';
-    ctx.strokeText(f.text, f.x, f.y);
+    ctx.strokeText(f.text, fxX, fy);
     ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y);
+    ctx.fillText(f.text, fxX, fy);
   }
   ctx.restore();
 }

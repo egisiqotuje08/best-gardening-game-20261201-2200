@@ -5,13 +5,17 @@
 [![reward](https://make.fun/badge/best-gardening-game-20261201-2200/egisiqotuje08/best-gardening-game-20261201-2200/reward.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
 
 A complete gardening game for the desktop browser: one year, four seasons,
-eighteen beds. Plant radish, tomato, melon and pumpkin — each pays off on
-its own schedule and sells for double in its star season. Rotate crop
-families and the soil grows RICH, half again as fast; repeat a family and
-the bed tires. Water and rain soak the soil and carry to tomorrow, and a
-crop kept properly wet ripens PRIME, worth half again more. Fill the daily
-market order, sell the basket when the price is right, and finish the year
-rich.
+eighteen raised beds under a fenced sky, with a gardener standing in the
+rows, tool in hand. Plant Ruby Radish, Lantern Tomato, Moon Melon and
+Harvest Pumpkin — each pays off on its own schedule and sells for double
+in its star season. Rotate crop families and the soil grows RICH, half
+again as fast; repeat a family and the bed tires. Water and rain soak the
+soil and carry to tomorrow, and a crop kept properly wet ripens PRIME,
+worth half again more. The bed inspector spells out growth, moisture,
+soil and prime progress for the bed under your cursor, the garden log
+narrates the day, and a goal bar tracks the year's earnings toward grade
+S. Fill the daily market order, sell the basket when the price is right,
+and finish the year rich.
 
 ## Play
 

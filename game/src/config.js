@@ -21,21 +21,26 @@ export const SEASONS = [
 // flecks, warm summer gold-green under a low sun, amber autumn grass strewn
 // with fallen leaves, and pale winter frost with snow resting on the beds.
 export const SEASON_TINTS = [
-  { grassA: '#63b04e', grassB: '#579f42', decor: 'blossom' },
-  { grassA: '#6fae3f', grassB: '#639c36', decor: 'sunglow' },
-  { grassA: '#8a9a3f', grassB: '#7d8c36', decor: 'leaves' },
-  { grassA: '#7fae8e', grassB: '#719e80', decor: 'snow' },
+  { grassA: '#63b04e', grassB: '#579f42', decor: 'blossom', skyA: '#aee3ff', skyB: '#e8f7ff', path: '#d9c48f' },
+  { grassA: '#6fae3f', grassB: '#639c36', decor: 'sunglow', skyA: '#8fd0ff', skyB: '#fff3cf', path: '#e0c98f' },
+  { grassA: '#8a9a3f', grassB: '#7d8c36', decor: 'leaves', skyA: '#ffd9a8', skyB: '#fff0d9', path: '#d9b77f' },
+  { grassA: '#7fae8e', grassB: '#719e80', decor: 'snow', skyA: '#bcd9ea', skyB: '#eef6fb', path: '#cfd8cf' },
 ];
 
-// Beds: a 6 by 3 grid that owns the left of the screen.
+// Beds: a 6 by 3 grid of raised soil beds in the garden scene. The garden
+// is a place, not a dashboard: sky and fence above, dirt paths between the
+// rows, and the beds large enough that every crop stage reads at thumbnail
+// size. Geometry lives here so render and input can never disagree.
 export const BED_COLS = 6;
 export const BED_ROWS = 3;
-export const BED_W = 138;
-export const BED_H = 128;
-export const BED_X = 36;
-export const BED_Y = 128;
-export const BED_GAP_X = 12;
+export const BED_W = 196;
+export const BED_H = 126;
+export const BED_X = 24;
+export const BED_Y = 132;
+export const BED_GAP_X = 10;
 export const BED_GAP_Y = 14;
+export const GARDEN_TOP = 86; // fence line; sky above, garden below
+export const GARDEN_RIGHT = 1256;
 
 export function bedRect(index) {
   const col = index % BED_COLS;
@@ -55,11 +60,15 @@ export function bedRect(index) {
 // fed makes the soil RICH; repeating the family tires it.
 export const FAMILIES = ['ROOT', 'FRUIT', 'VINE'];
 export const CROPS = [
-  { id: 'radish', name: 'Radish', seedCost: 2, price: 6, growDays: 2, bonus: 0, family: 0, ripe: '#e23b3b', flower: '#f6c9d8' },
-  { id: 'tomato', name: 'Tomato', seedCost: 5, price: 16, growDays: 4, bonus: 1, family: 1, ripe: '#e2483d', flower: '#ffd94d' },
-  { id: 'melon', name: 'Melon', seedCost: 7, price: 24, growDays: 5, bonus: 1, family: 2, ripe: '#57a64b', flower: '#ffe066' },
-  { id: 'pumpkin', name: 'Pumpkin', seedCost: 9, price: 32, growDays: 6, bonus: 2, family: 2, ripe: '#ef7d1a', flower: '#ffb347' },
+  { id: 'radish', name: 'Ruby Radish', seedCost: 2, price: 6, growDays: 2, bonus: 0, family: 0, ripe: '#e23b3b', flower: '#f6c9d8' },
+  { id: 'tomato', name: 'Lantern Tomato', seedCost: 5, price: 16, growDays: 4, bonus: 1, family: 1, ripe: '#e2483d', flower: '#ffd94d' },
+  { id: 'melon', name: 'Moon Melon', seedCost: 7, price: 24, growDays: 5, bonus: 1, family: 2, ripe: '#57a64b', flower: '#ffe066' },
+  { id: 'pumpkin', name: 'Harvest Pumpkin', seedCost: 9, price: 32, growDays: 6, bonus: 2, family: 2, ripe: '#ef7d1a', flower: '#ffb347' },
 ];
+
+// The year's target, shown as a progress bar all year: earn this much and
+// the year grades S. A visible goal turns selling into a chase.
+export const GOAL_EARNED = 1600;
 
 // Soil rotation and the prime harvest. A RICH bed grows its crop half again
 // as fast; a TIRED bed grows at half speed. A crop that spends nearly every
@@ -123,4 +132,12 @@ export const COLORS = {
   canDark: '#3d6e8f',
   rich: '#2c7a38',
   tired: '#b07a2a',
+  frame: '#a85f33',
+  frameDark: '#7c421f',
+  hill: '#4d8f2f',
+  fence: '#c9a86a',
+  fenceDark: '#a37f42',
+  skin: '#f2c49b',
+  overalls: '#3d7a5f',
+  hat: '#f2b134',
 };

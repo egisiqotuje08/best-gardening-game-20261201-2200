@@ -66,6 +66,11 @@ export function newGame(seed = 1) {
     bannerY: 118,
     yearOver: false,
     shotFx: null,
+    // where the gardener stands and which bed the inspector reads: the last
+    // bed acted on, so the character and the panel follow the player's work
+    lastBed: 8,
+    // dusk sweep after End Day: 1 at nightfall, decaying to 0 by morning
+    duskT: 0,
   };
   state.order = rollOrder(state);
   return state;
@@ -135,6 +140,7 @@ export function plantBed(state, index, type) {
   bed.soil = soilStateFor(bed, type);
   bed.crop = { type, growth: 0, wetNights: 0 };
   bed.pop = 1;
+  state.lastBed = index;
   return { ok: true, soil: bed.soil };
 }
 
@@ -145,6 +151,7 @@ export function waterBed(state, index) {
   state.can--;
   bed.moisture = Math.min(MAX_MOISTURE, bed.moisture + WATER_AMOUNT);
   bed.pop = 1;
+  state.lastBed = index;
   return { ok: true };
 }
 
@@ -169,6 +176,7 @@ export function harvestBed(state, index) {
     state.basket[type]++;
   }
   state.harvested++;
+  state.lastBed = index;
   return { ok: true, type, prime };
 }
 
@@ -225,5 +233,6 @@ export function endDay(state) {
     }
   }
   state.bannerT = 1;
+  state.duskT = 1; // night falls over the garden, then morning returns
   return state;
 }

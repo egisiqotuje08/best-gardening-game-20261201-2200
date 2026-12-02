@@ -116,6 +116,7 @@ function frame(now) {
   updateFx(fx, dt, frozen);
   if (!frozen) {
     if (state.bannerT > 0) state.bannerT = Math.max(0, state.bannerT - dt * 0.35);
+    if (state.duskT > 0) state.duskT = Math.max(0, state.duskT - dt * 0.55);
     for (const bed of state.beds) {
       if (bed.pop > 0) bed.pop = Math.max(0, bed.pop - dt * 5);
     }
