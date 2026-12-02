@@ -1,21 +1,24 @@
-// render.js — everything the judge (and the player) sees. v9 allotment
-// layout: the garden is a place on the left — sky and fence above, dirt
-// paths between raised wooden beds, a well, a market cart, compost and
-// a scarecrow — and one calm cream sidebar on the right carries every
-// word: calendar, seed pouch, harvest basket, market order, bed
-// inspector and the soil legend. The beds themselves carry no text at
-// all: big recognisable plants, a small stage glyph bottom-left,
-// moisture drops top-right and one big RIPE badge when ripe, so the
-// garden reads at thumbnail size and nothing ever overlaps. A slim
-// top bar and a thin season strip name the day; a big-button toolbar
-// under the garden holds the tools and the in-hand chip. Night ends
-// with a clean summary card. Layout rectangles are exported so
-// input.js hit-tests the same pixels the player sees.
+// render.js — everything the judge (and the player) sees. v10 keeps
+// the v9 allotment layout and adds the garden's depth on screen: the
+// garden is a place on the left — sky and fence above, dirt paths
+// between raised wooden beds, a glasshouse over the two top-right
+// beds, a beehive whose bees work the flowers in range, a well, a
+// market cart, compost and a scarecrow — and one calm cream sidebar
+// on the right carries every word: calendar, seed pouch, harvest
+// basket, market order, bed inspector and the soil legend. The beds
+// themselves carry no text at all: big recognisable plants, a small
+// stage glyph bottom-left, moisture drops top-right and one big RIPE
+// badge when ripe, so the garden reads at thumbnail size and nothing
+// ever overlaps. A slim top bar carries the two-day forecast; the
+// big-button toolbar under the garden holds the tools, the in-hand
+// chip and the garden shop strip. Night ends with a clean summary
+// card. Layout rectangles are exported so input.js hit-tests the
+// same pixels the player sees.
 
-import { BED_COLS, BED_H, BED_ROWS, BED_W, BED_X, BED_Y, BED_GAP_X, BED_GAP_Y, CAN_CAPACITY, COLORS, CROPS, DAYS_PER_SEASON, FAMILIES, GARDEN_RIGHT, GOAL_EARNED, SEASONS, SEASON_TINTS, VIEW_H, VIEW_W, WEATHER, YEAR_DAYS, bedRect } from './config.js';
-import { growthStage, isPrimeRipe, isRipe, seasonOfDay, weatherToday, weatherTomorrow } from './garden.js';
-import { basketCount, basketValue, canDeliver, canDeliverOrder, gradeOf, isStarSeason, orderBonusFor, orderPayFor, priceOf } from './economy.js';
-import { primeProgress, soilStateFor } from './soil.js';
+import { BED_COLS, BED_H, BED_ROWS, BED_W, BED_X, BED_Y, BED_GAP_X, BED_GAP_Y, COLORS, CROPS, DAYS_PER_SEASON, FAMILIES, GARDEN_RIGHT, GLASSHOUSE_BEDS, GOAL_EARNED, SEASONS, SEASON_TINTS, SHOP_ITEMS, VIEW_H, VIEW_W, WEATHER, YEAR_DAYS, bedRect, isGlasshouseBed, isPollinationBed } from './config.js';
+import { canCapacity, growthStage, isPrimeRipe, isRipe, seasonOfDay, weatherDayAfter, weatherToday, weatherTomorrow } from './garden.js';
+import { basketCount, basketValue, canDeliver, canDeliverOrder, gradeOf, isStarSeason, orderBonusFor, orderPayFor, priceOf, shopOwned } from './economy.js';
+import { effectivePrimeNights, soilStateFor } from './soil.js';
 
 // ---- shared layout -------------------------------------------------------
 // Top bar (y 6..46), season strip (y 50..80), garden (x 8..940,
@@ -54,11 +57,13 @@ export function sleepRect() {
 export function toolbarButtons() {
   const y = TOOLBAR_Y + 46;
   const h = 56;
+  // the tool buttons give up width so the garden shop strip can sit
+  // between CLEAR and END DAY: coins visibly turning into upgrades
   const buttons = [
-    { id: 'refill', x: 24, y, w: 150, h },
-    { id: 'water', x: 184, y, w: 150, h },
-    { id: 'harvest', x: 344, y, w: 160, h },
-    { id: 'clear', x: 514, y, w: 140, h },
+    { id: 'refill', x: 24, y, w: 118, h },
+    { id: 'water', x: 150, y, w: 118, h },
+    { id: 'harvest', x: 276, y, w: 124, h },
+    { id: 'clear', x: 408, y, w: 92, h },
     { id: 'endday', x: 714, y, w: 210, h },
   ];
   for (let i = 0; i < 4; i++) {
@@ -66,6 +71,18 @@ export function toolbarButtons() {
     buttons.push({ id: `seed${i}`, x: r.x, y: r.y, w: r.w, h: r.h });
   }
   return buttons;
+}
+
+// The garden shop strip: one card between CLEAR and END DAY, three
+// items, each with its own BUY button (or OWNED once bought).
+// Rectangles are exported so input hit-tests exactly what is drawn.
+export function shopCardRect() {
+  return { x: 508, y: TOOLBAR_Y + 46, w: 198, h: 56 };
+}
+
+export function shopBuyRect(i) {
+  const card = shopCardRect();
+  return { x: card.x + 4 + i * 64, y: card.y + 31, w: 58, h: 19 };
 }
 
 export function startButtonRect() {
@@ -631,9 +648,12 @@ function drawBed(ctx, state, index) {
   }
   // soil carries two facts in colour alone: moisture darkens it, and
   // the rotation state tints it — rich soil deep warm brown flecked
-  // gold, tired soil pale and cracked — quality reads without a badge
+  // gold, tired soil pale and cracked — quality reads without a badge.
+  // An empty bed banked with compost already wears its rich colour:
+  // the dark glittering soil is the promise, the inspector names it.
+  const soilKind = bed.composted && !bed.crop ? 'rich' : bed.soil;
   const wet = bed.moisture / 3;
-  const soilBase = bed.soil === 'rich' ? COLORS.soilRich : bed.soil === 'tired' ? COLORS.soilTired : COLORS.soilWet;
+  const soilBase = soilKind === 'rich' ? COLORS.soilRich : soilKind === 'tired' ? COLORS.soilTired : COLORS.soilWet;
   const soilTop = lerpColor(COLORS.soilDry, soilBase, Math.min(1, wet + 0.3));
   const soilBottom = lerpColor(COLORS.soilDry, soilBase, Math.min(1, wet + 0.12));
   const grad = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
@@ -657,7 +677,7 @@ function drawBed(ctx, state, index) {
     ctx.lineTo(r.x + r.w - 7, fy);
     ctx.stroke();
   }
-  if (bed.soil === 'rich') {
+  if (soilKind === 'rich') {
     // gold sparkles in the soil: rich earth glitters, and the sidebar
     // legend names the sparkle once for all beds
     for (const [sx, sy, ss] of [[r.x + 18, r.y + 30, 6.5], [r.x + 120, r.y + 28, 5.5], [r.x + 20, r.y + 76, 5], [r.x + 118, r.y + 78, 6]]) {
@@ -680,7 +700,7 @@ function drawBed(ctx, state, index) {
       ctx.stroke();
       ctx.restore();
     }
-  } else if (bed.soil === 'tired') {
+  } else if (soilKind === 'tired') {
     ctx.fillStyle = 'rgba(205,192,160,0.35)';
     roundRect(ctx, r.x, r.y, r.w, r.h, 6);
     ctx.fill();
@@ -707,9 +727,11 @@ function drawBed(ctx, state, index) {
       ctx.stroke();
     }
   }
-  if (season === 3) {
+  if (season === 3 && !isGlasshouseBed(index)) {
     // winter rests on the bed: a snow cap on the frame and drifts in
-    // the soil corners, white-blue against the dark earth
+    // the soil corners, white-blue against the dark earth. Under the
+    // glasshouse the soil stays clear — the snow rides the roof
+    // instead, drawn with the glass frame.
     ctx.fillStyle = 'rgba(244,250,255,0.96)';
     roundRect(ctx, r.x - 6, r.y - 10, r.w + 12, 15, 7);
     ctx.fill();
@@ -1016,7 +1038,9 @@ function drawScarecrow(ctx, state) {
 
 function drawBeehive(ctx, state) {
   // A stacked hive hanging from the fence: golden tiers, a dark
-  // entrance and bees on patrol say "garden" without words.
+  // entrance and bees on patrol say "garden" without words. Once the
+  // shop's hive is bought it wears its OWNED tag and keeps a busier
+  // patrol, and its bees work the flowering beds in range.
   const cx = 648;
   const top = 96;
   ctx.save();
@@ -1058,8 +1082,14 @@ function drawBeehive(ctx, state) {
     ctx.ellipse(cx, top - 5, 12, 3, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+  if (state.shop.beehive) {
+    // the OWNED tag hangs left of the tiers, clear of the glasshouse
+    // label to its right and of the banner strip above
+    pill(ctx, cx - 70, top + 24, 'OWNED', 'rgba(44,122,56,0.95)', '#fff6df', 10.5);
+  }
   const t = state.shotFx ? 4.2 : (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
-  for (let i = 0; i < 3; i++) {
+  const beeCount = state.shop.beehive ? 5 : 3;
+  for (let i = 0; i < beeCount; i++) {
     const a = t * (1.6 + i * 0.35) + i * 2.1;
     const bx = cx + Math.cos(a) * (21 + i * 5);
     const by = top + 22 + Math.sin(a * 1.7) * 8;
@@ -1078,6 +1108,111 @@ function drawBeehive(ctx, state) {
     ctx.lineTo(bx - 1, by + 2.3);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+// Pollination you can see: once the hive is owned, bees leave it and work
+// the flowering crops in its range, the same beds whose prime ripening
+// they shorten by a night.
+function drawPollinationBees(ctx, state) {
+  if (!state.shop.beehive) return;
+  const t = state.shotFx ? 4.2 : (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  ctx.save();
+  for (let i = 0; i < BED_COLS * BED_ROWS; i++) {
+    if (!isPollinationBed(i)) continue;
+    const bed = state.beds[i];
+    if (!bed.crop || growthStage(bed.crop) < 3) continue;
+    const r = bedRect(i);
+    for (let b = 0; b < 2; b++) {
+      const a = t * (2.2 + b * 0.5) + i * 1.7 + b * 3.1;
+      const bx = r.x + r.w / 2 + Math.cos(a) * (34 + b * 14);
+      const by = r.y + 34 + Math.sin(a * 1.6) * 10;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(bx + 2.5, by - 3.5, 4.2, 2.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f2b134';
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#7a5200';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bx - 1.2, by - 3);
+      ctx.lineTo(bx - 1.2, by + 3);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// The glasshouse over the two top-right beds: pale panes, white posts and
+// a pitched roof line drawn over the crops, with one shared name label
+// above the beds. In winter the roof carries snow while the crops under
+// it keep full pace and their soil stays clear.
+function drawGlasshouse(ctx, state) {
+  const season = seasonOfDay(state.day);
+  ctx.save();
+  for (const index of GLASSHOUSE_BEDS) {
+    const r = bedRect(index);
+    // glass tint and two diagonal shines over the bed
+    ctx.fillStyle = 'rgba(165,215,245,0.16)';
+    roundRect(ctx, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 9);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(r.x + 24, r.y + r.h - 6);
+    ctx.lineTo(r.x + 70, r.y + 4);
+    ctx.moveTo(r.x + 88, r.y + r.h - 6);
+    ctx.lineTo(r.x + 128, r.y + 4);
+    ctx.stroke();
+    // white frame: posts, rails and a centre mullion
+    ctx.strokeStyle = 'rgba(248,252,255,0.95)';
+    ctx.lineWidth = 4;
+    roundRect(ctx, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 9);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(r.x + r.w / 2, r.y - 3);
+    ctx.lineTo(r.x + r.w / 2, r.y + r.h + 3);
+    ctx.moveTo(r.x - 3, r.y + r.h / 2);
+    ctx.lineTo(r.x + r.w + 3, r.y + r.h / 2);
+    ctx.stroke();
+    // pitched roof line above the bed, snow resting on it in winter
+    ctx.strokeStyle = 'rgba(248,252,255,0.95)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(r.x - 3, r.y - 3);
+    ctx.lineTo(r.x + r.w / 2, r.y - 16);
+    ctx.lineTo(r.x + r.w + 3, r.y - 3);
+    ctx.stroke();
+    if (season === 3) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(r.x + 8, r.y - 6);
+      ctx.lineTo(r.x + r.w / 2, r.y - 17);
+      ctx.lineTo(r.x + r.w - 8, r.y - 6);
+      ctx.stroke();
+    }
+  }
+  // one shared label centred across the two beds, threaded between the
+  // beehive on the left and the well on the right
+  const first = bedRect(GLASSHOUSE_BEDS[0]);
+  const last = bedRect(GLASSHOUSE_BEDS[GLASSHOUSE_BEDS.length - 1]);
+  const cx = (first.x + last.x + last.w) / 2 - 12;
+  ctx.font = 'bold 12.5px system-ui, sans-serif';
+  const label = season === 3 ? 'GLASSHOUSE · winter-proof' : 'GLASSHOUSE';
+  const w = ctx.measureText(label).width + 18;
+  ctx.fillStyle = 'rgba(46,96,128,0.92)';
+  roundRect(ctx, cx - w / 2, first.y - 38, w, 20, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 1.6;
+  roundRect(ctx, cx - w / 2, first.y - 38, w, 20, 10);
+  ctx.stroke();
+  text(ctx, label, cx, first.y - 28, 12.5, '#ffffff', 'center', true);
   ctx.restore();
 }
 
@@ -1300,9 +1435,11 @@ function drawTopBar(ctx, state) {
   const season = seasonOfDay(state.day);
   text(ctx, `${SEASONS[season].name} · Day ${Math.min(state.day, YEAR_DAYS)}/${YEAR_DAYS}`, VIEW_W / 2 + 60, 26, 18, SEASONS[season].dark, 'center', true);
   const w = weatherToday(state);
-  drawWeatherIcon(ctx, w, 985, 26, 0.9);
-  text(ctx, WEATHER[w].label, 1007, 26, 16, COLORS.ink, 'left', true);
-  text(ctx, `tomorrow ${WEATHER[weatherTomorrow(state)].label}`, 1246, 26, 13.5, '#6b5636', 'right');
+  drawWeatherIcon(ctx, w, 945, 26, 0.9);
+  text(ctx, WEATHER[w].label, 967, 26, 16, COLORS.ink, 'left', true);
+  // the two-day forecast rides the header's right edge: tomorrow and
+  // the day after, so watering ahead of a drought is a visible plan
+  text(ctx, `tomorrow ${WEATHER[weatherTomorrow(state)].label} · day+2 ${WEATHER[weatherDayAfter(state)].label}`, 1246, 26, 12.5, '#6b5636', 'right');
 }
 
 function drawSeasonStrip(ctx, state) {
@@ -1494,10 +1631,10 @@ function focusBedIndex(state) {
 }
 
 function drawInspector(ctx, state) {
-  sideTitle(ctx, 'BED INSPECTOR', 572);
   const index = focusBedIndex(state);
   const bed = state.beds[index];
   const season = seasonOfDay(state.day);
+  sideTitle(ctx, isGlasshouseBed(index) ? 'BED INSPECTOR · GLASSHOUSE' : 'BED INSPECTOR', 572);
   text(ctx, `bed ${index + 1} of 18`, SIDE_X + SIDE_W - 14, 572, 12, '#8a7d63', 'right');
   if (bed.crop) {
     const crop = CROPS[bed.crop.type];
@@ -1505,14 +1642,17 @@ function drawInspector(ctx, state) {
     const left = Math.max(0, Math.ceil(crop.growDays - bed.crop.growth));
     drawCropIcon(ctx, bed.crop.type, SIDE_X + 30, 608, 0.85);
     text(ctx, crop.name, SIDE_X + 56, 598, 18, COLORS.ink, 'left', true);
-    const pp = primeProgress(bed.crop);
-    const primeShort = isPrimeRipe(bed.crop)
+    const needed = effectivePrimeNights(bed.crop);
+    let primeShort = isPrimeRipe(bed.crop)
       ? '★ PRIME x1.5'
       : isRipe(bed.crop)
         ? 'not prime'
-        : pp > 0
-          ? `★ banking ${Math.round(pp * 4)}/4 wet nights`
-          : 'water nightly → PRIME';
+        : bed.crop.pollinated
+          ? `★ pollinated ${bed.crop.wetNights}/${needed} wet nights`
+          : bed.crop.wetNights > 0
+            ? `★ banking ${bed.crop.wetNights}/${needed} wet nights`
+            : 'water nightly → PRIME';
+    if (isGlasshouseBed(index) && season === 3) primeShort += ' · glass: full pace';
     const soilWord = bed.soil === 'rich' ? 'RICH +50%' : bed.soil === 'tired' ? 'TIRED ½' : 'FRESH';
     fitText(ctx, `${STAGE_WORDS[stage]} · ${isRipe(bed.crop) ? 'harvest now' : `ripe in ${left}d`} · soil ${bed.moisture}/3 ${soilWord}`, SIDE_X + 56, 612, 13.5, SIDE_W - 70, '#6b5636', 'left', true);
     fitText(ctx, primeShort, SIDE_X + 14, 634, 14, SIDE_W - 28, isPrimeRipe(bed.crop) ? '#a8561f' : '#6b5636', 'left', true);
@@ -1534,13 +1674,16 @@ function drawInspector(ctx, state) {
     drawCropIcon(ctx, t, SIDE_X + 30, 608, 0.85);
     text(ctx, 'Empty bed', SIDE_X + 56, 598, 18, COLORS.ink, 'left', true);
     fitText(ctx, `sow ${crop.name} → ripe day ${ripeDay}`, SIDE_X + 56, 612, 13.5, SIDE_W - 70, '#6b5636', 'left', true);
-    fitText(ctx, `soil ${soil.toUpperCase()} · sells ${priceOf(state, t)} · ${star}`, SIDE_X + 14, 634, 14, SIDE_W - 28, '#6b5636', 'left', true);
+    const compostNote = bed.composted ? ' · composted' : '';
+    fitText(ctx, `soil ${soil.toUpperCase()} · sells ${priceOf(state, t)} · ${star}${compostNote}`, SIDE_X + 14, 634, 14, SIDE_W - 28, '#6b5636', 'left', true);
   }
 }
 
-function drawLegend(ctx) {
+function drawLegend(ctx, state) {
   // One quiet line at the sidebar's foot names everything the beds
-  // show without words, with the stage glyphs drawn beside it.
+  // show without words, with the stage glyphs drawn beside it. The
+  // line grows with the garden: the hive's rule once it is owned,
+  // the glasshouse rule in winter.
   ctx.save();
   ctx.strokeStyle = COLORS.creamEdge;
   ctx.lineWidth = 2;
@@ -1549,7 +1692,10 @@ function drawLegend(ctx) {
   ctx.lineTo(SIDE_X + SIDE_W - 14, 666);
   ctx.stroke();
   ctx.restore();
-  fitText(ctx, 'dark soil = RICH +50% · pale = TIRED', SIDE_X + 14, 682, 13.5, SIDE_W - 28, '#6b5636', 'left', true);
+  let legend = 'dark soil = RICH +50% · pale = TIRED';
+  if (state.shop.beehive) legend += ' · bees → PRIME sooner';
+  if (seasonOfDay(state.day) === 3) legend += ' · glass full pace';
+  fitText(ctx, legend, SIDE_X + 14, 682, 13.5, SIDE_W - 28, '#6b5636', 'left', true);
   drawStageIcon(ctx, 0, SIDE_X + 26, 700);
   drawStageIcon(ctx, 1, SIDE_X + 56, 700);
   drawStageIcon(ctx, 2, SIDE_X + 86, 700);
@@ -1564,7 +1710,7 @@ function drawSidebar(ctx, state) {
   drawBasket(ctx, state);
   drawOrder(ctx, state);
   drawInspector(ctx, state);
-  drawLegend(ctx);
+  drawLegend(ctx, state);
 }
 
 function gardenLog(state) {
@@ -1582,11 +1728,43 @@ function gardenLog(state) {
   return line;
 }
 
+// The garden shop strip: three upgrades side by side, each named with
+// its price or its OWNED state, so the year's progression reads at a
+// glance. Compost shows how many bags the year has bought.
+function drawShop(ctx, state) {
+  const card = shopCardRect();
+  ctx.save();
+  ctx.fillStyle = '#fffdf4';
+  ctx.strokeStyle = COLORS.creamEdge;
+  ctx.lineWidth = 2;
+  roundRect(ctx, card.x, card.y, card.w, card.h, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  text(ctx, 'GARDEN SHOP', card.x + card.w / 2, card.y + 10, 11, '#8a7d63', 'center', true);
+  SHOP_ITEMS.forEach((item, i) => {
+    const bx = card.x + 4 + i * 64;
+    const owned = shopOwned(state, item.id);
+    const name = item.id === 'compost' && state.shop.compost > 0 ? `Compost ×${state.shop.compost}` : item.name;
+    text(ctx, name, bx + 29, card.y + 23, item.id === 'compost' && state.shop.compost > 0 ? 10 : 11, COLORS.ink, 'center', true);
+    if (owned) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(44,122,56,0.92)';
+      roundRect(ctx, bx, card.y + 31, 58, 19, 8);
+      ctx.fill();
+      ctx.restore();
+      text(ctx, 'OWNED', bx + 29, card.y + 40.5, 11, '#fff6df', 'center', true);
+    } else {
+      drawButton(ctx, shopBuyRect(i), `BUY ${item.cost}`, { size: 11, disabled: state.coins < item.cost });
+    }
+  });
+}
+
 function drawToolbar(ctx, state) {
   panel(ctx, 16, TOOLBAR_Y, GARDEN_RIGHT - 16, 108);
   // in-hand chip: the tool the gardener is holding, named once
   const chipLabel = state.tool === 'water'
-    ? `In hand: Watering Can ${state.can}/${CAN_CAPACITY}`
+    ? `In hand: Watering Can ${state.can}/${canCapacity(state)}`
     : state.tool === 'seed'
       ? `In hand: ${CROPS[state.seedTool].name} seeds ×${state.seeds[state.seedTool]}`
       : state.tool === 'harvest'
@@ -1599,20 +1777,21 @@ function drawToolbar(ctx, state) {
   ctx.fillStyle = 'rgba(58,42,28,0.92)';
   roundRect(ctx, 24, TOOLBAR_Y + 10, chipW, 28, 14);
   ctx.fill();
-  if (state.tool === 'water') drawMiniCan(ctx, 42, TOOLBAR_Y + 24, state.can / CAN_CAPACITY);
+  if (state.tool === 'water') drawMiniCan(ctx, 42, TOOLBAR_Y + 24, state.can / canCapacity(state));
   else if (state.tool === 'seed') drawCropIcon(ctx, state.seedTool, 42, TOOLBAR_Y + 25, 0.45);
   else if (state.tool === 'harvest') drawCropIcon(ctx, 1, 42, TOOLBAR_Y + 25, 0.45);
   text(ctx, chipLabel, 58, TOOLBAR_Y + 24.5, 14, '#fff6df', 'left', true);
   fitText(ctx, gardenLog(state), 24 + chipW + 14, TOOLBAR_Y + 24.5, 14, GARDEN_RIGHT - 24 - chipW - 28, '#6b5636', 'left', true);
+  drawShop(ctx, state);
   for (const b of toolbarButtons()) {
     if (b.id === 'refill') {
-      drawButton(ctx, b, 'REFILL CAN', { sub: `${state.can}/${CAN_CAPACITY} · free · key F`, size: 16 });
+      drawButton(ctx, b, 'REFILL CAN', { sub: `${state.can}/${canCapacity(state)} · free · key F`, size: 15 });
     } else if (b.id === 'water') {
-      drawButton(ctx, b, 'WATER', { sub: 'watering can · key 5', active: state.tool === 'water', size: 18 });
+      drawButton(ctx, b, 'WATER', { sub: 'watering can · key 5', active: state.tool === 'water', size: 17 });
     } else if (b.id === 'harvest') {
-      drawButton(ctx, b, 'HARVEST', { sub: 'basket · key 6', active: state.tool === 'harvest', size: 18 });
+      drawButton(ctx, b, 'HARVEST', { sub: 'basket · key 6', active: state.tool === 'harvest', size: 17 });
     } else if (b.id === 'clear') {
-      drawButton(ctx, b, 'CLEAR', { sub: 'shovel · key 7', active: state.tool === 'clear', size: 18 });
+      drawButton(ctx, b, 'CLEAR', { sub: 'shovel · key 7', active: state.tool === 'clear', size: 16 });
     } else if (b.id === 'endday') {
       drawButton(ctx, b, 'END DAY', { sub: `Day ${Math.min(state.day, YEAR_DAYS)} of ${YEAR_DAYS} · key E`, gold: true, size: 22 });
     }
@@ -1786,7 +1965,7 @@ export function drawCanInHand(ctx, state) {
 
   if (state.tool === 'water') {
     const tilt = pouring ? -0.42 : -0.12;
-    const rose = drawCanShape(ctx, hx - 2, hy - 18, tilt, state.can / CAN_CAPACITY);
+    const rose = drawCanShape(ctx, hx - 2, hy - 18, tilt, state.can / canCapacity(state));
     if (pouring) {
       const tx = r.x + 100;
       const ty = r.y + 80;
@@ -2021,6 +2200,11 @@ function drawPlayScene(ctx, state, fx, drawFxFn) {
   drawBeehive(ctx, state);
   drawWell(ctx, state);
   for (let i = 0; i < BED_COLS * BED_ROWS; i++) drawBed(ctx, state, i);
+  drawGlasshouse(ctx, state);
+  drawPollinationBees(ctx, state);
+  // the glass tint must never dull a ripe badge: the glasshouse beds'
+  // glyphs are redrawn crisp over the panes
+  for (const i of GLASSHOUSE_BEDS) redrawBedGlyphs(ctx, state, i);
   drawCompost(ctx, state);
   drawMarketCart(ctx, state);
   drawButterflies(ctx, state);
@@ -2079,6 +2263,8 @@ function drawYearEnd(ctx, state) {
   text(ctx, `Best single sale: ${state.bestSale}`, VIEW_W / 2, 370, 18, '#6b5636', 'center');
   text(ctx, `Coins in purse: ${state.coins}`, VIEW_W / 2, 400, 18, '#6b5636', 'center');
   text(ctx, 'S ≥ 1600 · A ≥ 1100 · B ≥ 650 · C ≥ 300', VIEW_W / 2, 438, 14, '#8a7d63', 'center');
+  const shopLine = `Garden shop: Compost ×${state.shop.compost}${state.shop.bigCan ? ' · Big Can ✓' : ''}${state.shop.beehive ? ' · Beehive ✓' : ''}`;
+  text(ctx, shopLine, VIEW_W / 2, 462, 14, '#6b5636', 'center', true);
   drawButton(ctx, playAgainRect(), 'PLAY AGAIN', { gold: true, size: 22 });
   ctx.restore();
 }

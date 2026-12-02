@@ -5,7 +5,7 @@
 // camera; the staged state is published for play-testing tools.
 
 import { VIEW_H, VIEW_W } from './config.js';
-import { growthStage, isPrimeRipe, isRipe, newGame } from './garden.js';
+import { canCapacity, growthStage, isPrimeRipe, isRipe, newGame } from './garden.js';
 import { drawFx, makeFx, updateFx } from './fx.js';
 import { render } from './render.js';
 import { handleClick, handleKey } from './input.js';
@@ -53,6 +53,9 @@ if (shot) {
     basket: [...state.basket],
     primeBasket: [...state.primeBasket],
     seeds: [...state.seeds],
+    shop: { ...state.shop },
+    can: state.can,
+    canCapacity: canCapacity(state),
     order: state.order ? { ...state.order } : null,
     order2: state.order2 ? { ...state.order2 } : null,
     beds: bedSummary(state),

@@ -101,8 +101,38 @@ export const WEATHER = {
 export const START_COINS = 40;
 export const START_SEEDS = [4, 2, 1, 1];
 export const CAN_CAPACITY = 6;
+export const BIG_CAN_CAPACITY = 9;
 export const WATER_AMOUNT = 2;
 export const MAX_MOISTURE = 3;
+
+// The garden shop: coins turn into lasting garden upgrades. Compost lifts
+// the selected bed one soil level (tired to fresh, fresh to rich, or a
+// rich next planting on an empty bed); the Big Can holds nine pours
+// instead of six; the Beehive sends bees to pollinate flowering crops
+// near it, so they ripen prime one wet night sooner.
+export const SHOP_ITEMS = [
+  { id: 'compost', name: 'Compost', cost: 25 },
+  { id: 'bigCan', name: 'Big Can', cost: 40 },
+  { id: 'beehive', name: 'Beehive', cost: 60 },
+];
+
+// The beehive hangs on the fence over the fourth bed of the top row;
+// beds within one cell of it (the two top-right beds and the pair below
+// them) are its pollination range.
+export const BEEHIVE_BED = 4;
+export const POLLINATION_BEDS = [4, 5, 10, 11];
+
+// The glasshouse covers the two top-right beds: glass panes that ignore
+// the winter slowdown, so non-radish crops keep full pace under snow.
+export const GLASSHOUSE_BEDS = [4, 5];
+
+export function isGlasshouseBed(index) {
+  return GLASSHOUSE_BEDS.includes(index);
+}
+
+export function isPollinationBed(index) {
+  return POLLINATION_BEDS.includes(index);
+}
 
 // The market pays the crop value plus this share again as an order bonus.
 export const ORDER_BONUS_RATE = 0.9;

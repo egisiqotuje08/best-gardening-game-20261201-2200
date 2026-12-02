@@ -8,7 +8,7 @@
 
 import { CROPS, YEAR_DAYS, bedRect } from './config.js';
 import { clearBed, endDay, growthStage, harvestBed, isPrimeRipe, isRipe, newGame, plantBed, refillCan, rollOrder, rollSecondOrder, seasonOfDay, waterBed, weatherToday } from './garden.js';
-import { basketValue, buySeed, canDeliver, canDeliverOrder, deliverOrder, gradeOf, sellBasket } from './economy.js';
+import { basketValue, buySeed, buyShopItem, canDeliver, canDeliverOrder, deliverOrder, gradeOf, sellBasket } from './economy.js';
 import { soilStateFor } from './soil.js';
 import { addFloat, spawnDroplets, spawnFrostSparkle, spawnPrimeSparkles, spawnSoilPuff, spawnSparkles, spawnSplashRing } from './fx.js';
 
@@ -99,6 +99,14 @@ export function gardenerWater(state) {
   }
 }
 
+// The scripted gardener shops like a player: the Big Can first once the
+// purse can spare it, then the Beehive, keeping a seed reserve. Compost
+// stays a staging choice, applied to a named bed for the camera.
+export function gardenerShop(state) {
+  if (!state.shop.bigCan && state.coins >= 90) buyShopItem(state, 'bigCan');
+  if (!state.shop.beehive && state.coins >= 130) buyShopItem(state, 'beehive');
+}
+
 export function gardenerMorning(state, opts = {}) {
   const keepRipe = opts.keepRipe || 0;
   const keepBeds = opts.keepBeds || [];
@@ -116,6 +124,7 @@ export function gardenerMorning(state, opts = {}) {
   const starInBasket = state.basket.some((n, t) => n > 0 && seasonOfDay(state.day) === CROPS[t].bonus)
     || state.primeBasket.some((n, t) => n > 0 && seasonOfDay(state.day) === CROPS[t].bonus);
   if (!opts.holdBasket && (basketValue(state) >= 60 || starInBasket)) sellBasket(state);
+  gardenerShop(state);
   gardenerPlant(state);
   if (opts.waterMode === 'rescue') {
     // only beds about to stall get a drink: the soil keeps a visible spread
@@ -180,6 +189,21 @@ function directedPlant(state, index, type) {
   if (!ensureSeed(state, type)) return false;
   if (bed.crop) clearBed(state, index);
   return plantBed(state, index, type).ok;
+}
+
+// Buy the shop out for the camera through the game's own purchase calls:
+// both one-time upgrades, then compost bags on a named bed, so the shop
+// strip shows OWNED, OWNED and the compost count the year has bought.
+function stageShop(state, compostBed) {
+  buyShopItem(state, 'bigCan');
+  buyShopItem(state, 'beehive');
+  const c = bedCenter(compostBed);
+  state.mouse.x = c.x;
+  state.mouse.y = c.y;
+  state.lastBed = compostBed;
+  while (state.shop.compost < 2 && buyShopItem(state, 'compost').ok) {
+    // two bags on the chosen bed; the loop stops at the staged count
+  }
 }
 
 function aimCanAtBed(state, fx, index) {
@@ -279,15 +303,23 @@ function stageCover(state, fx) {
     ?? frontFirst.find((i) => growthStage(state.beds[i].crop) === 3)
     ?? frontFirst.find((i) => state.beds[i].crop);
   if (target === undefined) target = 14;
+  // the year's upgrades are bought by cover morning: the shop strip shows
+  // Beehive and Big Can OWNED with two compost bags banked on the empty
+  // rotation bed, whose soil turns dark and glittering for the camera
+  stageShop(state, 17);
   aimCanAtBed(state, fx, target);
+  refillCan(state); // the pour has just begun: the chip reads a full 9/9
   clearBanner(state);
 }
 
 function stageSpring(state, fx) {
   // Spring, Day 2: the year has just begun. Six beds sown yesterday are
-  // sprouts and young growth, nine more were sown this morning and show
-  // bare soil with seed dots, and three front beds still wait empty —
-  // the gardener stands there with the seed pouch in hand, mid-sowing.
+  // sprouts and young growth, eight more were sown this morning and show
+  // bare soil with seed dots, and four beds still wait empty — the
+  // gardener stands there with the seed pouch in hand, mid-sowing. The
+  // morning's sowings are radishes (the seed-stage beds read the same
+  // whatever the crop), which leaves the purse holding 26 coins: the
+  // shop strip's Compost BUY is live, the dearer upgrades still ahead.
   const day1 = [[0, 1], [2, 2], [4, 3], [7, 0], [9, 1], [11, 0]];
   for (const [bed, type] of day1) directedPlant(state, bed, type);
   for (const [bed] of day1) {
@@ -295,12 +327,12 @@ function stageSpring(state, fx) {
     waterBed(state, bed);
   }
   endDay(state); // day 2
-  const day2 = [[1, 0], [3, 0], [5, 1], [6, 2], [8, 3], [10, 0], [12, 1], [14, 0], [16, 2]];
+  const day2 = [[1, 0], [3, 0], [5, 0], [6, 0], [8, 0], [12, 0], [14, 0], [16, 0]];
   for (const [bed, type] of day2) directedPlant(state, bed, type);
   // water the new sowings deep, leave a couple at starting moisture so
   // the drops and soil shades vary across the young garden
   for (const [bed] of day2) {
-    if ([3, 10].includes(bed)) continue;
+    if ([3, 12].includes(bed)) continue;
     if (state.can <= 0) refillCan(state);
     waterBed(state, bed);
   }
@@ -372,6 +404,9 @@ function stageAutumn(state, fx) {
   gardenerWater(state);
   refillCan(state);
   restockPouch(state);
+  // the shop strip tells the same story as the cover: both upgrades
+  // OWNED, two compost bags banked on the bed just lifted
+  stageShop(state, lift !== undefined ? lift : 17);
   state.tool = 'harvest';
   const c = bedCenter(focus);
   state.mouse.x = c.x;
@@ -387,6 +422,13 @@ function stageWinter(state, fx) {
   // the fence band over the snowy beds.
   runDays(state, 25); // day 26 morning
   gardenerMorning(state, { holdBasket: true });
+  // tomatoes under the glasshouse, sown today: two winter nights at
+  // full pace make them leafy by the last morning, while the tomato
+  // beside the glass crawls at half pace — the glasshouse rule made
+  // visible in one row
+  directedPlant(state, 4, 1);
+  directedPlant(state, 5, 1);
+  directedPlant(state, 3, 1);
   // radishes go on the middle front beds first, so the gardener pours
   // from the path with garden on both sides, never clipped at the edge
   let radishes = 0;
@@ -414,7 +456,9 @@ function stageWinter(state, fx) {
     ?? frontFirst.find((i) => isRipe(state.beds[i].crop))
     ?? frontFirst.find((i) => state.beds[i].crop)
     ?? 14;
+  stageShop(state, 17);
   aimCanAtBed(state, fx, target);
+  refillCan(state); // the pour has just begun: the chip reads a full 9/9
   // frost glitter drifting over the snow-capped beds
   for (const i of [2, 8, 14]) {
     const c = bedCenter(i);

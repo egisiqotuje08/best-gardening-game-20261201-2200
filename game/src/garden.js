@@ -6,7 +6,7 @@
 // repeat them and beds tire; crops kept properly wet ripen prime. This
 // module never touches the DOM, so the full-year simulation runs headlessly.
 
-import { BED_COLS, BED_ROWS, CAN_CAPACITY, CROPS, DAYS_PER_SEASON, MAX_MOISTURE, START_COINS, START_SEEDS, WATER_AMOUNT, WEATHER, YEAR_DAYS } from './config.js';
+import { BED_COLS, BED_ROWS, BIG_CAN_CAPACITY, CAN_CAPACITY, CROPS, DAYS_PER_SEASON, MAX_MOISTURE, START_COINS, START_SEEDS, WATER_AMOUNT, WEATHER, YEAR_DAYS, bedRect, isGlasshouseBed, isPollinationBed } from './config.js';
 import { makeRng, pickIndex, pickWeighted, randInt } from './random.js';
 import { familyOf, growthStepFor, isPrime, noteWetNight, soilStateFor } from './soil.js';
 
@@ -37,7 +37,7 @@ export function newGame(seed = 1) {
   const rng = makeRng(seed * 7919 + 13);
   const beds = [];
   for (let i = 0; i < BED_COLS * BED_ROWS; i++) {
-    beds.push({ moisture: 1, crop: null, pop: 0, lastFamily: -1, soil: 'fresh' });
+    beds.push({ moisture: 1, crop: null, pop: 0, lastFamily: -1, soil: 'fresh', composted: false });
   }
   const state = {
     seed,
@@ -54,6 +54,9 @@ export function newGame(seed = 1) {
     primesSold: 0,
     bestSale: 0,
     can: CAN_CAPACITY,
+    // garden shop ownership: compost bought so far, and the two one-time
+    // upgrades. The shop strip in the toolbar reads this state directly.
+    shop: { compost: 0, bigCan: false, beehive: false },
     beds,
     weatherYear: rollWeatherYear(rng),
     order: null,
@@ -87,6 +90,27 @@ export function weatherToday(state) {
 
 export function weatherTomorrow(state) {
   return state.weatherYear[Math.min(state.day, YEAR_DAYS)];
+}
+
+// The forecast two days out, for the header's mini forecast. The year
+// table holds one extra day, so day+2 clamps to it on the year's last day.
+export function weatherDayAfter(state) {
+  return state.weatherYear[Math.min(state.day + 1, state.weatherYear.length - 1)];
+}
+
+// How much the watering can holds: six pours, nine with the Big Can.
+export function canCapacity(state) {
+  return state.shop && state.shop.bigCan ? BIG_CAN_CAPACITY : CAN_CAPACITY;
+}
+
+// The bed the player is working on: the bed under the cursor when there
+// is one, otherwise the last bed acted on. Compost lands here.
+export function selectedBedIndex(state) {
+  for (let i = 0; i < BED_COLS * BED_ROWS; i++) {
+    const r = bedRect(i);
+    if (state.mouse.x >= r.x && state.mouse.x <= r.x + r.w && state.mouse.y >= r.y && state.mouse.y <= r.y + r.h) return i;
+  }
+  return state.lastBed ?? 8;
 }
 
 export function rollOrder(state, excludeCrop = -1, small = false) {
@@ -153,7 +177,8 @@ export function plantBed(state, index, type) {
   if (state.seeds[type] <= 0) return { ok: false, why: 'no-seeds' };
   state.seeds[type]--;
   bed.soil = soilStateFor(bed, type);
-  bed.crop = { type, growth: 0, wetNights: 0 };
+  bed.composted = false; // the planting spends the banked compost
+  bed.crop = { type, growth: 0, wetNights: 0, pollinated: false };
   bed.pop = 1;
   state.lastBed = index;
   return { ok: true, soil: bed.soil };
@@ -171,7 +196,7 @@ export function waterBed(state, index) {
 }
 
 export function refillCan(state) {
-  state.can = CAN_CAPACITY;
+  state.can = canCapacity(state);
   return { ok: true };
 }
 
@@ -213,20 +238,25 @@ export function endDay(state) {
   if (state.yearOver) return state;
   const weather = WEATHER[weatherToday(state)];
   const season = seasonOfDay(state.day);
-  for (const bed of state.beds) {
+  state.beds.forEach((bed, index) => {
     bed.moisture = Math.max(0, Math.min(MAX_MOISTURE, bed.moisture + weather.moisture));
-    if (!bed.crop) continue;
+    if (!bed.crop) return;
     const crop = bed.crop;
     if (bed.moisture > 0) {
       const stalled = weather.stallsSprouts && crop.growth < 1;
       if (!stalled) {
-        crop.growth = Math.min(CROPS[crop.type].growDays, crop.growth + growthStepFor(bed, season));
+        crop.growth = Math.min(CROPS[crop.type].growDays, crop.growth + growthStepFor(bed, season, isGlasshouseBed(index)));
         noteWetNight(crop, bed.moisture);
       }
     } else {
       crop.growth = Math.max(0, crop.growth - 0.5);
     }
-  }
+    // bees work the flowers: a flowering crop within range of an owned
+    // hive is pollinated tonight and needs one wet night fewer for prime
+    if (state.shop.beehive && isPollinationBed(index) && growthStage(crop) >= 3) {
+      crop.pollinated = true;
+    }
+  });
   const seasonBefore = season;
   state.day++;
   if (state.day > YEAR_DAYS) {

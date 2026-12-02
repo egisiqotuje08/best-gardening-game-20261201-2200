@@ -50,13 +50,22 @@ the family and it turns TIRED (half speed). Prime harvests: a crop that
 spends nearly every night in soil at moisture 2 or more ripens PRIME and
 sells for x1.5, gold-tagged on the bed and counted in the basket.
 
+Coins also buy lasting upgrades in the garden shop strip: Compost (25)
+lifts the selected bed one soil level, the Big Can (40) holds nine pours
+instead of six, and the Beehive (60) sends bees to pollinate flowering
+crops near it, so they ripen prime one wet night sooner. The glasshouse
+over the two top-right beds ignores the winter slowdown — crops under
+glass keep full pace while open beds crawl at half — and the header
+forecast shows tomorrow and the day after, so watering ahead of a
+drought is a plan, not a guess.
+
 ## Structure
 
 - `game/src/config.js` — crops, families, seasons, weather, geometry, palette
 - `game/src/random.js` — seeded generator for weather and orders
 - `game/src/soil.js` — crop families, rotation, prime quality
 - `game/src/garden.js` — beds, moisture, growth, the night
-- `game/src/economy.js` — prices, prime prices, seed buying, basket, market orders, grades
+- `game/src/economy.js` — prices, prime prices, seed and garden-shop buying, basket, market orders, grades
 - `game/src/input.js` — mouse and keyboard become garden actions
 - `game/src/fx.js` — pour arcs, splash rings, sparkles, floating labels
 - `game/src/render.js` — calendar, beds, plants, panels, toolbar, can in hand
