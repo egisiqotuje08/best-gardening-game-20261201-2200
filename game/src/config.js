@@ -34,9 +34,13 @@ export const SEASON_TINTS = [
 export const BED_COLS = 6;
 export const BED_ROWS = 3;
 export const BED_W = 196;
-export const BED_H = 126;
+export const BED_H = 112;
 export const BED_X = 24;
-export const BED_Y = 132;
+// The bed grid starts lower than the calendar strip so the fence band
+// between them (y 76..160) is a real place: the scarecrow stands there
+// whole — hat, outstretched arms, plaid torso and pole — clear of the
+// calendar panel above and of every bed label below.
+export const BED_Y = 160;
 export const BED_GAP_X = 10;
 export const BED_GAP_Y = 14;
 export const GARDEN_TOP = 86; // fence line; sky above, garden below

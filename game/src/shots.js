@@ -7,8 +7,8 @@
 // economy.js call a player could make.
 
 import { CROPS, YEAR_DAYS, bedRect } from './config.js';
-import { clearBed, endDay, growthStage, harvestBed, isPrimeRipe, isRipe, newGame, plantBed, refillCan, rollOrder, seasonOfDay, waterBed, weatherToday } from './garden.js';
-import { basketValue, buySeed, canDeliver, deliverOrder, sellBasket } from './economy.js';
+import { clearBed, endDay, growthStage, harvestBed, isPrimeRipe, isRipe, newGame, plantBed, refillCan, rollOrder, rollSecondOrder, seasonOfDay, waterBed, weatherToday } from './garden.js';
+import { basketValue, buySeed, canDeliver, canDeliverOrder, deliverOrder, sellBasket } from './economy.js';
 import { soilStateFor } from './soil.js';
 import { addFloat, spawnDroplets, spawnFrostSparkle, spawnPrimeSparkles, spawnSparkles, spawnSplashRing } from './fx.js';
 
@@ -112,7 +112,7 @@ export function gardenerMorning(state, opts = {}) {
     }
     harvestBed(state, i);
   }
-  if (canDeliver(state)) deliverOrder(state);
+  while (canDeliver(state)) deliverOrder(state);
   const starInBasket = state.basket.some((n, t) => n > 0 && seasonOfDay(state.day) === CROPS[t].bonus)
     || state.primeBasket.some((n, t) => n > 0 && seasonOfDay(state.day) === CROPS[t].bonus);
   if (!opts.holdBasket && (basketValue(state) >= 60 || starInBasket)) sellBasket(state);
@@ -146,7 +146,7 @@ export function simulateYear(seed = 1) {
   while (!state.yearOver) {
     gardenerMorning(state);
     if (state.day === YEAR_DAYS) {
-      if (canDeliver(state)) deliverOrder(state);
+      while (canDeliver(state)) deliverOrder(state);
       sellBasket(state);
     }
     endDay(state);
@@ -198,93 +198,76 @@ function aimCanAtBed(state, fx, index) {
 }
 
 function stageCover(state, fx) {
-  runDays(state, 7); // day 8 morning, Summer begins
-  // Showcase beds are protected from the morning harvest; every other bed
-  // is farmed normally, so the cover shows a garden mid-rhythm — seed,
-  // sprout, leafy, flower and ripe side by side, basket filling as it goes.
-  const showcaseBeds = [];
-  const showcase = () => ({ holdBasket: true, keepBeds: showcaseBeds });
-  const plantShowcase = (type, count, skipTypes = []) => {
-    let planted = 0;
-    for (let i = 0; i < state.beds.length && planted < count; i++) {
-      if (showcaseBeds.includes(i)) continue;
-      if (state.beds[i].crop && skipTypes.includes(state.beds[i].crop.type)) continue;
-      if (directedPlant(state, i, type)) {
-        showcaseBeds.push(i);
-        planted++;
-      }
-    }
+  runDays(state, 6); // day 7 morning, Spring's last day
+  // The cover is composed bed by bed for air: five ripe beds spread
+  // across the three rows (only two of them red), three flowering, four
+  // growing, three sprouts, two seed beds with bare soil showing, and
+  // one empty bed teaching rotation. Every planting below is a directed
+  // planting through the game's own clear-and-plant actions on a bed
+  // whose soil is rich for that family, timed so the crop lands on its
+  // target stage on the Day 13 cover morning; quick interim radishes
+  // and tomatoes fill the basket between the showcase plantings, and
+  // both market orders are delivered each morning the basket allows.
+  const anchors = new Set();
+  const pumpkinAnchor = state.beds.findIndex((b, i) => i < 6 && isPrimeRipe(b.crop) && b.crop.type === 3);
+  const melonAnchor = state.beds.findIndex((b, i) => i >= 6 && i < 12 && isPrimeRipe(b.crop) && b.crop.type === 2);
+  if (pumpkinAnchor >= 0) anchors.add(pumpkinAnchor);
+  if (melonAnchor >= 0) anchors.add(melonAnchor);
+  const ripeTargets = new Set(anchors);
+  const ripePlantBeds = new Set([0, 10, 13]);
+  // [bed, crop] plantings per morning: interim crops first (they are
+  // harvested again before their bed's showcase planting), then the
+  // showcase crops timed to their Day 13 stage — tomato and melon
+  // planted Day 8 ripen prime/ripe, flowers planted Day 10–11, growing
+  // crops Day 11–12, sprouts Day 12, seeds on the cover morning itself.
+  const plantings = {
+    7: [[1, 0], [6, 0], [7, 0], [3, 1]],
+    8: [[0, 1], [10, 2], [14, 0], [15, 0], [11, 1]],
+    9: [[17, 0]],
+    10: [[5, 2], [12, 3]],
+    11: [[13, 0], [4, 1], [8, 2], [14, 3], [16, 3]],
+    12: [[1, 1], [3, 2], [7, 3], [15, 3]],
   };
-  // melons planted today ripen by the cover morning (five nights, fewer
-  // in rich soil — protected either way)
-  gardenerMorning(state, showcase());
-  plantShowcase(2, 2);
-  endDay(state); // day 9
-  gardenerMorning(state, showcase());
-  plantShowcase(1, 2, [2]);
-  endDay(state); // day 10
-  gardenerMorning(state, showcase());
-  // one pumpkin planted today reaches its trumpet flower by the cover
-  plantShowcase(3, 1, [1, 2]);
-  endDay(state); // day 11
-  // radishes planted today ripen prime on the cover morning; a player
-  // would clear a young bed for them, so no crop type is spared here
-  gardenerMorning(state, showcase());
-  plantShowcase(0, 2);
-  endDay(state); // day 12
-  // deep watering tonight: a dry night would shave growth off ripe beds;
-  // one pumpkin planted today is an honest sprout tomorrow
-  gardenerMorning(state, showcase());
-  plantShowcase(3, 1);
-  endDay(state); // day 13, the cover morning
-  gardenerMorning(state, { ...showcase(), waterMode: 'none' });
-  // trim standing ripe beds to a readable set — the showcase tomato,
-  // melon and radishes, plus at most one more of each — harvesting the
-  // surplus into the basket and replanting those beds at once
-  const ripeKeepMax = [2, 2, 2, 1];
-  const ripeKept = [0, 0, 0, 0];
-  for (let i = 0; i < state.beds.length; i++) {
-    const crop = state.beds[i].crop;
-    if (!isRipe(crop)) continue;
-    if (showcaseBeds.includes(i) || ripeKept[crop.type] < ripeKeepMax[crop.type]) {
-      ripeKept[crop.type]++;
-    } else {
+  for (let day = 7; day <= 12; day++) {
+    for (let i = 0; i < state.beds.length; i++) {
+      if (!isRipe(state.beds[i].crop)) continue;
+      if (ripeTargets.has(i)) continue;
       harvestBed(state, i);
     }
+    // the main order is delivered while the garden is being composed;
+    // from Day 11 the basket is left to fill for the camera
+    if (day <= 10) deliverOrder(state);
+    for (const [bed, type] of plantings[day] || []) {
+      if (directedPlant(state, bed, type) && ripePlantBeds.has(bed)) ripeTargets.add(bed);
+    }
+    gardenerWater(state);
+    endDay(state);
   }
-  gardenerPlant(state);
-  // water most beds deep but leave a dry pair: pips and cracks tell the story
+  // Day 13, the cover morning: two seed beds sown today (bare soil and
+  // seed dots beside the standing crops), bed 17 left empty after its
+  // radishes so its rotation hint shows.
+  directedPlant(state, 6, 1);
+  directedPlant(state, 11, 0);
+  // today's main order is one the basket can fill, left gold and ready,
+  // and the smaller second order asks for a different crop the basket
+  // can also fill: two live choices in one panel
+  for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order); tries++) {
+    state.order = rollOrder(state);
+  }
+  state.order2 = rollSecondOrder(state);
+  for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order2); tries++) {
+    state.order2 = rollSecondOrder(state);
+  }
+  restockPouch(state);
+  // water most beds deep but leave the three sprout beds at moisture 2:
+  // pips and soil shades vary across the garden instead of one flat wet
   for (let i = 0; i < state.beds.length; i++) {
     const bed = state.beds[i];
-    if (bed.crop && bed.moisture < 3 && i % 4 !== 3) {
+    if (bed.crop && bed.moisture < 3 && ![3, 7, 15].includes(i)) {
       if (state.can <= 0) refillCan(state);
       waterBed(state, i);
     }
   }
-  // Balance the stage mix the camera sees: at least four seed/sprout beds
-  // beside the growing, flowering and ripe ones, so the cover reads as a
-  // whole garden loop and not a wall of ripe crops. Surplus flower beds
-  // are cleared and resown the way a player freeing a bed would.
-  const stageCounts = () => {
-    const counts = [0, 0, 0, 0, 0];
-    for (const bed of state.beds) if (bed.crop) counts[growthStage(bed.crop)]++;
-    return counts;
-  };
-  for (let i = 0; i < state.beds.length && stageCounts()[0] + stageCounts()[1] < 4; i++) {
-    if (showcaseBeds.includes(i)) continue;
-    const bed = state.beds[i];
-    if (!bed.crop) {
-      if (ensureSeed(state, 0)) plantBed(state, i, 0);
-    } else if (growthStage(bed.crop) === 3) {
-      directedPlant(state, i, 0);
-    }
-  }
-  // today's order is one the full basket can fill, left gold and ready:
-  // the choice between delivering and selling is the game in one button
-  for (let tries = 0; tries < 24 && !canDeliver(state); tries++) {
-    state.order = rollOrder(state);
-  }
-  restockPouch(state);
   // the can pours over a growing bed on the front row: the gardener stands
   // on the front path, the soil darkens under the arc, and the inspector
   // reads prime banking on the crop still on its way up
@@ -319,9 +302,10 @@ function stageWater(state, fx) {
   gardenerMorning(state, { holdBasket: true, waterMode: 'rescue', keepBeds: radishBeds });
   // deliver an order the basket can fill, so the purse can restock the
   // pouch: a gardener with no coins and no seeds reads as a broken game
-  for (let tries = 0; tries < 24 && !canDeliver(state); tries++) {
+  for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order); tries++) {
     state.order = rollOrder(state);
   }
+  state.order2 = rollSecondOrder(state);
   deliverOrder(state);
   restockPouch(state);
   // the can pours over a front-row bed that is still thirsty, so the soil
@@ -379,12 +363,14 @@ function stageHarvest(state, fx) {
       spawnSparkles(fx, c.x, c.y - 8, 10);
     }
   });
-  // make sure today's order is one the full basket can fill, then deliver
-  // it: the panel shows DELIVERED and the purse jumps, no third label
-  // competes with the two harvest floats
-  for (let tries = 0; tries < 24 && !canDeliver(state); tries++) {
+  // make sure today's main order is one the full basket can fill, then
+  // deliver it: the panel shows the main order delivered with the
+  // smaller second order still open, and no third label competes with
+  // the two harvest floats
+  for (let tries = 0; tries < 24 && !canDeliverOrder(state, state.order); tries++) {
     state.order = rollOrder(state);
   }
+  state.order2 = rollSecondOrder(state);
   deliverOrder(state);
   gardenerPlant(state);
   gardenerWater(state);

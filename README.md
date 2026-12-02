@@ -14,7 +14,8 @@ soil and carry to tomorrow, and a crop kept properly wet ripens PRIME,
 worth half again more. The bed inspector spells out growth, moisture,
 soil and prime progress for the bed under your cursor, the garden log
 narrates the day, and a goal bar tracks the year's earnings toward grade
-S. Fill the daily market order, sell the basket when the price is right,
+S. Fill the daily market orders — a main order and a smaller second
+order for a different crop — sell the basket when the price is right,
 and finish the year rich.
 
 ## Play
@@ -55,7 +56,7 @@ sells for x1.5, gold-tagged on the bed and counted in the basket.
 - `game/src/random.js` — seeded generator for weather and orders
 - `game/src/soil.js` — crop families, rotation, prime quality
 - `game/src/garden.js` — beds, moisture, growth, the night
-- `game/src/economy.js` — prices, prime prices, seed buying, basket, market order, grades
+- `game/src/economy.js` — prices, prime prices, seed buying, basket, market orders, grades
 - `game/src/input.js` — mouse and keyboard become garden actions
 - `game/src/fx.js` — pour arcs, splash rings, sparkles, floating labels
 - `game/src/render.js` — calendar, beds, plants, panels, toolbar, can in hand

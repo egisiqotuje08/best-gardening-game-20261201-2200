@@ -10,7 +10,7 @@
 
 import { BED_COLS, BED_H, BED_ROWS, BED_Y, CAN_CAPACITY, COLORS, CROPS, DAYS_PER_SEASON, FAMILIES, GARDEN_RIGHT, GOAL_EARNED, SEASONS, SEASON_TINTS, VIEW_H, VIEW_W, WEATHER, YEAR_DAYS, bedRect } from './config.js';
 import { growthStage, isPrimeRipe, isRipe, seasonOfDay, weatherToday, weatherTomorrow } from './garden.js';
-import { basketCount, basketValue, canDeliver, gradeOf, isStarSeason, orderBonus, orderPay, priceOf } from './economy.js';
+import { basketCount, basketValue, canDeliver, canDeliverOrder, gradeOf, isStarSeason, orderBonusFor, orderPayFor, priceOf } from './economy.js';
 import { primeProgress, soilStateFor } from './soil.js';
 
 // ---- shared layout -------------------------------------------------------
@@ -35,7 +35,9 @@ export function sellRect() {
 }
 
 export function deliverRect() {
-  return { x: 1020, y: DOCK_Y + 62, w: 232, h: 24 };
+  // the order card is taller than the basket card: two order lines ride
+  // above the deliver button, so the button sits lower in its card
+  return { x: 1020, y: DOCK_Y + 68, w: 232, h: 24 };
 }
 
 export function toolbarButtons() {
@@ -717,9 +719,10 @@ function drawSky(ctx, state) {
   grad.addColorStop(1, tint.skyB);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 76, GARDEN_RIGHT, BED_Y - 76);
-  // sun or cloud by today's weather, hills behind the fence
+  // sun or cloud by today's weather, hills behind the fence; the icon
+  // sits left of the scarecrow's outstretched arm, never under it
   const w = weatherToday(state);
-  drawWeatherIcon(ctx, w, 120, 108, 1.2);
+  drawWeatherIcon(ctx, w, 92, 104, 1.2);
   if (w !== 'sunny' && w !== 'drought') {
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
@@ -776,9 +779,9 @@ function drawGround(ctx, state) {
   }
   roundRect(ctx, 12, BED_Y + BED_ROWS * (BED_H + 14) - 10, GARDEN_RIGHT - 24, 11, 6);
   ctx.fill();
-  // season dressing on the grass and paths
+  // season dressing on the dirt paths between the bed rows
   ctx.save();
-  const spots = [[70, 266], [300, 406], [560, 266], [760, 406], [140, 540], [480, 540], [1060, 266], [640, 140]];
+  const spots = [[70, 279], [300, 405], [560, 279], [760, 405], [140, 534], [480, 534], [1060, 279], [880, 405]];
   if (tint.decor === 'blossom') {
     ctx.fillStyle = 'rgba(246,201,216,0.9)';
     for (const [x, y] of spots) {
@@ -802,7 +805,7 @@ function drawGround(ctx, state) {
       ctx.fill();
     }
   } else {
-    const glow = ctx.createRadialGradient(120, 108, 30, 120, 108, 520);
+    const glow = ctx.createRadialGradient(92, 104, 30, 92, 104, 520);
     glow.addColorStop(0, 'rgba(255,214,90,0.35)');
     glow.addColorStop(1, 'rgba(255,214,90,0)');
     ctx.fillStyle = glow;
@@ -815,7 +818,7 @@ function drawWell(ctx, state) {
   // the well stands small on the fence line, in the grass strip above the
   // first bed row, clear of every bed
   const x = 1176;
-  const y = 112;
+  const y = 138;
   ctx.save();
   // posts and little roof, sized to the grass strip (roof 100, ring to 126)
   ctx.fillStyle = '#7c421f';
@@ -876,101 +879,122 @@ function drawWell(ctx, state) {
 // clear of every bed label.
 
 function drawScarecrow(ctx, state) {
-  // planted on the fence line between the first two top beds, drawn
-  // before the beds so its pole disappears behind them like a real one
+  // The scarecrow stands whole in the fence band above the first bed
+  // row, centred on the gap between the first two top beds: hat clear
+  // of the calendar panel, pole footed on the fence line, arms spread
+  // wide over sky and fence only — no bed, plant or label is covered,
+  // and the hat-and-arms silhouette reads at thumbnail size.
   const cx = 225;
   ctx.save();
-  // pole and crossbar
+  // pole and crossbar, footed just above the bed frames
   ctx.fillStyle = '#7c421f';
-  ctx.fillRect(cx - 3.5, 94, 7, 52);
-  ctx.fillRect(cx - 56, 107, 112, 6);
+  ctx.fillRect(cx - 4, 96, 8, 60);
+  ctx.fillRect(cx - 68, 111, 136, 7);
+  // a small soil mound where the pole meets the fence line
+  ctx.fillStyle = '#5f3d22';
+  ctx.beginPath();
+  ctx.ellipse(cx, 156, 16, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
   // plaid shirt: torso and sleeves along the crossbar, wide enough that
   // the outstretched arms read in a thumbnail
   ctx.fillStyle = '#c94f38';
-  roundRect(ctx, cx - 20, 106, 40, 30, 5);
+  roundRect(ctx, cx - 22, 110, 44, 30, 5);
   ctx.fill();
-  ctx.fillRect(cx - 56, 104, 37, 13);
-  ctx.fillRect(cx + 19, 104, 37, 13);
+  ctx.fillRect(cx - 68, 108, 47, 14);
+  ctx.fillRect(cx + 21, 108, 47, 14);
   ctx.strokeStyle = 'rgba(122,40,24,0.65)';
   ctx.lineWidth = 2.2;
-  for (const dx of [-12, 0, 12]) {
+  for (const dx of [-13, 0, 13]) {
     ctx.beginPath();
-    ctx.moveTo(cx + dx, 107);
-    ctx.lineTo(cx + dx, 135);
+    ctx.moveTo(cx + dx, 111);
+    ctx.lineTo(cx + dx, 139);
     ctx.stroke();
   }
   ctx.beginPath();
-  ctx.moveTo(cx - 20, 121);
-  ctx.lineTo(cx + 20, 121);
+  ctx.moveTo(cx - 22, 125);
+  ctx.lineTo(cx + 22, 125);
   ctx.stroke();
   ctx.strokeStyle = 'rgba(255,246,223,0.55)';
   ctx.lineWidth = 1.5;
-  for (const dx of [-6, 6]) {
+  for (const dx of [-6.5, 6.5]) {
     ctx.beginPath();
-    ctx.moveTo(cx + dx, 107);
-    ctx.lineTo(cx + dx, 135);
+    ctx.moveTo(cx + dx, 111);
+    ctx.lineTo(cx + dx, 139);
     ctx.stroke();
   }
-  // straw hands and collar tufts
+  // trouser legs dangling from the shirt hem, straw at the cuffs
+  ctx.fillStyle = '#3d6e8f';
+  ctx.fillRect(cx - 17, 139, 13, 13);
+  ctx.fillRect(cx + 4, 139, 13, 13);
   ctx.strokeStyle = '#f2b134';
-  ctx.lineWidth = 2.8;
+  ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
-  for (const sx of [-1, 1]) {
-    for (const dy of [-4, 0, 4]) {
+  for (const lx of [cx - 10.5, cx + 10.5]) {
+    for (const dx of [-4, 0, 4]) {
       ctx.beginPath();
-      ctx.moveTo(cx + sx * 56, 110 + dy * 0.4);
-      ctx.lineTo(cx + sx * 65, 110 + dy);
+      ctx.moveTo(lx + dx * 0.4, 151);
+      ctx.lineTo(lx + dx, 156);
       ctx.stroke();
     }
   }
-  for (const dx of [-8, 0, 8]) {
+  // straw hands and collar tufts
+  ctx.lineWidth = 2.8;
+  for (const sx of [-1, 1]) {
+    for (const dy of [-5, 0, 5]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 68, 115 + dy * 0.4);
+      ctx.lineTo(cx + sx * 78, 115 + dy);
+      ctx.stroke();
+    }
+  }
+  for (const dx of [-9, 0, 9]) {
     ctx.beginPath();
-    ctx.moveTo(cx + dx, 106);
-    ctx.lineTo(cx + dx * 1.4, 100);
+    ctx.moveTo(cx + dx, 110);
+    ctx.lineTo(cx + dx * 1.4, 103);
     ctx.stroke();
   }
   // sack head with a stitched smile under a wide straw hat
   ctx.fillStyle = '#e8cf9e';
   ctx.beginPath();
-  ctx.arc(cx, 97, 12.5, 0, Math.PI * 2);
+  ctx.arc(cx, 100, 13, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#a37f42';
   ctx.lineWidth = 1.8;
   ctx.stroke();
   ctx.fillStyle = COLORS.ink;
   ctx.beginPath();
-  ctx.arc(cx - 4.5, 95, 1.9, 0, Math.PI * 2);
-  ctx.arc(cx + 4.5, 95, 1.9, 0, Math.PI * 2);
+  ctx.arc(cx - 4.8, 98, 2, 0, Math.PI * 2);
+  ctx.arc(cx + 4.8, 98, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = COLORS.ink;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(cx, 99, 5.5, 0.25, Math.PI - 0.25);
+  ctx.arc(cx, 102, 5.8, 0.25, Math.PI - 0.25);
   ctx.stroke();
   for (const dx of [-4, 0, 4]) {
     ctx.beginPath();
-    ctx.moveTo(cx + dx, 101.8);
-    ctx.lineTo(cx + dx, 104.5);
+    ctx.moveTo(cx + dx, 104.8);
+    ctx.lineTo(cx + dx, 107.6);
     ctx.stroke();
   }
   ctx.fillStyle = '#f2b134';
   ctx.beginPath();
-  ctx.ellipse(cx, 89, 30, 6.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, 91, 33, 7, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#c07f14';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = '#f2b134';
   ctx.beginPath();
-  ctx.arc(cx, 89, 11.5, Math.PI, 0);
+  ctx.arc(cx, 91, 12.5, Math.PI, 0);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#c94f38';
-  ctx.fillRect(cx - 11.5, 85.5, 23, 4);
+  ctx.fillRect(cx - 12.5, 87.5, 25, 4.2);
   if (seasonOfDay(state.day) === 3) {
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.beginPath();
-    ctx.ellipse(cx, 82, 13, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, 83.5, 14, 3.4, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -980,7 +1004,7 @@ function drawBeehive(ctx, state) {
   // a stacked hive hanging from the fence near the well: golden tiers, a
   // dark entrance and a bee or two on patrol say "garden" without words
   const cx = 1095;
-  const top = 86;
+  const top = 98;
   ctx.save();
   ctx.strokeStyle = '#7c421f';
   ctx.lineWidth = 3;
@@ -1220,18 +1244,35 @@ function drawBasket(ctx, state) {
 }
 
 function drawOrder(ctx, state) {
-  dockCard(ctx, 1012, DOCK_Y + 14, 248, 76, 'MARKET ORDER');
+  // Two orders a day: the main order in full, the smaller second order
+  // on one quiet line beneath it. The card grows a little taller than
+  // the basket card to hold both without shrinking any text.
+  dockCard(ctx, 1012, DOCK_Y + 14, 248, 84, 'MARKET ORDER');
   const o = state.order;
+  const o2 = state.order2;
   if (!o) return;
-  if (o.done) {
-    text(ctx, 'Delivered — new order tomorrow.', 1022, DOCK_Y + 40, 13, '#4d8f2f');
+  if (o.done && (!o2 || o2.done)) {
+    text(ctx, 'Delivered — new orders tomorrow.', 1022, DOCK_Y + 42, 13, '#4d8f2f');
     drawButton(ctx, deliverRect(), 'DELIVERED', { size: 13.5, disabled: true });
     return;
   }
-  drawCropIcon(ctx, o.crop, 1038, DOCK_Y + 46, 0.55);
-  text(ctx, `Wants ${o.qty} x ${CROPS[o.crop].name}`, 1060, DOCK_Y + 38, 14, COLORS.ink, 'left', true);
-  const have = Math.min(state.basket[o.crop] + state.primeBasket[o.crop], o.qty);
-  text(ctx, `Basket ${have}/${o.qty} · pays ${orderPay(state)} (+${orderBonus(state)})`, 1060, DOCK_Y + 53, 12.5, '#6b5636');
+  if (o.done) {
+    text(ctx, 'Main order delivered ✓', 1022, DOCK_Y + 37, 13.5, '#4d8f2f', 'left', true);
+  } else {
+    drawCropIcon(ctx, o.crop, 1038, DOCK_Y + 44, 0.55);
+    text(ctx, `Wants ${o.qty} x ${CROPS[o.crop].name}`, 1060, DOCK_Y + 37, 14, COLORS.ink, 'left', true);
+    const have = Math.min(state.basket[o.crop] + state.primeBasket[o.crop], o.qty);
+    text(ctx, `Basket ${have}/${o.qty} · pays ${orderPayFor(state, o)} (+${orderBonusFor(state, o)})`, 1060, DOCK_Y + 49, 12.5, '#6b5636');
+  }
+  if (o2) {
+    if (o2.done) {
+      text(ctx, 'Also delivered ✓', 1022, DOCK_Y + 60, 11.5, '#4d8f2f', 'left', true);
+    } else {
+      drawCropIcon(ctx, o2.crop, 1034, DOCK_Y + 62, 0.4);
+      const ready = canDeliverOrder(state, o2);
+      text(ctx, `Also: ${o2.qty}x ${CROPS[o2.crop].name} +${orderPayFor(state, o2)}${ready ? ' ✓' : ''}`, 1052, DOCK_Y + 60, 11.5, ready ? '#4d8f2f' : '#6b5636', 'left', ready);
+    }
+  }
   drawButton(ctx, deliverRect(), 'DELIVER ORDER', { size: 14, disabled: !canDeliver(state), gold: canDeliver(state) });
 }
 
@@ -1272,7 +1313,7 @@ function drawInspector(ctx, state) {
     const primeLine = isPrimeRipe(bed.crop)
       ? '★ PRIME — sells x1.5'
       : isRipe(bed.crop)
-        ? 'ripe, not prime — soil ran dry'
+        ? 'not prime — dry soil'
         : pp > 0
           ? `★ banking: ${Math.round(pp * 4)}/4 wet nights`
           : 'water 2+ nightly → PRIME x1.5';
@@ -1674,9 +1715,11 @@ function drawPlayScene(ctx, state, fx, drawFxFn) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   drawSky(ctx, state);
   drawGround(ctx, state);
+  drawCalendar(ctx, state);
+  // the fence-band props paint after the calendar panel so its soft
+  // shadow never dulls the scarecrow's hat or the hive's roof
   drawScarecrow(ctx, state);
   drawBeehive(ctx, state);
-  drawCalendar(ctx, state);
   for (let i = 0; i < BED_COLS * BED_ROWS; i++) drawBed(ctx, state, i);
   drawWell(ctx, state);
   drawButterflies(ctx, state);
@@ -1703,7 +1746,7 @@ function drawTitle(ctx, state) {
     'families and the soil grows RICH, half again as fast;',
     'repeat a family and the bed tires. Keep soil wet and',
     'crops ripen PRIME, worth half again more. Fill the',
-    'market order each day and finish the year rich.',
+    'market orders each day and finish the year rich.',
   ];
   lines.forEach((line, i) => text(ctx, line, VIEW_W / 2, 252 + i * 26, 16.5, COLORS.ink, 'center'));
   for (let i = 0; i < 4; i++) {

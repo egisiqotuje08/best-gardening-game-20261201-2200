@@ -54,6 +54,7 @@ if (shot) {
     primeBasket: [...state.primeBasket],
     seeds: [...state.seeds],
     order: state.order ? { ...state.order } : null,
+    order2: state.order2 ? { ...state.order2 } : null,
     beds: bedSummary(state),
   };
   window.__shotInfo = info;

@@ -57,6 +57,7 @@ export function newGame(seed = 1) {
     beds,
     weatherYear: rollWeatherYear(rng),
     order: null,
+    order2: null,
     tool: 'water',
     seedTool: 0,
     mouse: { x: 640, y: 300, down: false },
@@ -73,6 +74,7 @@ export function newGame(seed = 1) {
     duskT: 0,
   };
   state.order = rollOrder(state);
+  state.order2 = rollSecondOrder(state);
   return state;
 }
 
@@ -84,10 +86,12 @@ export function weatherTomorrow(state) {
   return state.weatherYear[Math.min(state.day, YEAR_DAYS)];
 }
 
-export function rollOrder(state) {
+export function rollOrder(state, excludeCrop = -1, small = false) {
   // A daily market order: 2–4 of one crop. Two days in three the market
   // wants what the season rewards, which pulls against planting for
-  // tomorrow's price.
+  // tomorrow's price. The day's second order is smaller (1–2) and never
+  // asks for the same crop as the first, so the two orders pull the
+  // basket in two directions at once.
   const season = seasonOfDay(state.day);
   const seasonal = CROPS.map((c, i) => (c.bonus === season ? i : -1)).filter((i) => i >= 0);
   let crop;
@@ -98,8 +102,16 @@ export function rollOrder(state) {
   } else {
     crop = pickIndex(state.rng, CROPS.length);
   }
-  const qty = randInt(state.rng, 2, 4);
+  if (crop === excludeCrop) {
+    const others = CROPS.map((c, i) => i).filter((i) => i !== excludeCrop);
+    crop = others[pickIndex(state.rng, others.length)];
+  }
+  const qty = small ? randInt(state.rng, 1, 2) : randInt(state.rng, 2, 4);
   return { crop, qty, done: false };
+}
+
+export function rollSecondOrder(state) {
+  return rollOrder(state, state.order ? state.order.crop : -1, true);
 }
 
 export function growthStage(crop) {
@@ -221,6 +233,7 @@ export function endDay(state) {
     state.bannerGold = true;
   } else {
     state.order = rollOrder(state);
+    state.order2 = rollSecondOrder(state);
     const s = seasonOfDay(state.day);
     const names = ['Spring', 'Summer', 'Autumn', 'Winter'];
     if (s !== seasonBefore) {

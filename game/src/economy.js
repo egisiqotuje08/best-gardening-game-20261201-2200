@@ -67,34 +67,53 @@ export function sellBasket(state) {
   return { ok: true, value, primes };
 }
 
+export function orderBonusFor(state, order) {
+  if (!order) return 0;
+  return Math.round(ORDER_BONUS_RATE * order.qty * priceOf(state, order.crop));
+}
+
+export function orderPayFor(state, order) {
+  if (!order) return 0;
+  return order.qty * priceOf(state, order.crop) + orderBonusFor(state, order);
+}
+
 export function orderBonus(state) {
-  if (!state.order) return 0;
-  return Math.round(ORDER_BONUS_RATE * state.order.qty * priceOf(state, state.order.crop));
+  return orderBonusFor(state, state.order);
 }
 
 export function orderPay(state) {
-  if (!state.order) return 0;
-  return state.order.qty * priceOf(state, state.order.crop) + orderBonus(state);
+  return orderPayFor(state, state.order);
 }
 
+export function canDeliverOrder(state, order) {
+  return Boolean(order && !order.done && basketOfType(state, order.crop) >= order.qty);
+}
+
+// Either of the day's two orders can be delivered; the deliver button
+// serves the main order first, then the smaller second order.
 export function canDeliver(state) {
-  return Boolean(state.order && !state.order.done && basketOfType(state, state.order.crop) >= state.order.qty);
+  return canDeliverOrder(state, state.order) || canDeliverOrder(state, state.order2);
 }
 
-export function deliverOrder(state) {
-  if (!canDeliver(state)) return { ok: false, why: 'short' };
-  const pay = orderPay(state);
+export function deliverOrderFor(state, order) {
+  if (!canDeliverOrder(state, order)) return { ok: false, why: 'short' };
+  const pay = orderPayFor(state, order);
   // the market takes ordinary crops first; primes stay for the better sale
-  let need = state.order.qty;
-  const fromBasket = Math.min(state.basket[state.order.crop], need);
-  state.basket[state.order.crop] -= fromBasket;
+  let need = order.qty;
+  const fromBasket = Math.min(state.basket[order.crop], need);
+  state.basket[order.crop] -= fromBasket;
   need -= fromBasket;
-  if (need > 0) state.primeBasket[state.order.crop] -= need;
-  state.order.done = true;
+  if (need > 0) state.primeBasket[order.crop] -= need;
+  order.done = true;
   state.coins += pay;
   state.earned += pay;
   state.bestSale = Math.max(state.bestSale, pay);
-  return { ok: true, value: pay };
+  return { ok: true, value: pay, crop: order.crop };
+}
+
+export function deliverOrder(state) {
+  if (canDeliverOrder(state, state.order)) return deliverOrderFor(state, state.order);
+  return deliverOrderFor(state, state.order2);
 }
 
 export function gradeOf(earned) {
